@@ -8,7 +8,7 @@ Todos funcionam direto no navegador (computador ou celular) e não precisam de i
 
 | Aplicativo | O que faz | Abrir online | Baixar |
 |---|---|---|---|
-| Titulação Potenciométrica | Curva de titulação, 1ª e 2ª derivadas, ponto de equivalência e concentração do ácido | [abrir](titulacao-potenciometrica/) | pasta `titulacao-potenciometrica` |
+| Titulação Potenciométrica | Curva de titulação, 1ª e 2ª derivadas, ponto de equivalência e concentração do ácido | [abrir](https://poluccas.github.io/aplicativos-quimica/titulacao-potenciometrica/) | pasta `titulacao-potenciometrica` |
 
 ## Como baixar
 
