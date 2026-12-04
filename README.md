@@ -2,6 +2,8 @@
 
 Aplicativos para as aulas de Química Analítica Instrumental da UNIFAL-MG, desenvolvidos pelo **Prof. Dr. Pedro O. Luccas**.
 
+**Site:** https://poluccas.github.io/aplicativos-quimica/
+
 Todos funcionam direto no navegador (computador ou celular) e não precisam de instalação. A Titulação Potenciométrica funciona também sem internet; os demais precisam de internet para carregar as bibliotecas de gráficos.
 
 ## Aplicativos

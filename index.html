@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Aplicativos de Química Analítica · Prof. Dr. Pedro O. Luccas</title>
+<meta name="description" content="Aplicativos gratuitos para as aulas de Química Analítica Instrumental da UNIFAL-MG: titulações, curva analítica e quimiometria.">
+<meta name="author" content="Prof. Dr. Pedro O. Luccas">
+<meta name="theme-color" content="#14284b">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<header class="topo">
+  <div class="wrap">
+    <a class="marca" href="./">
+      <img src="assets/logo-unifal.png" alt="UNIFAL-MG">
+      <span><b>Química Analítica<span class="so-largo"> · Apps</span></b><small>Prof. Dr. Pedro O. Luccas</small></span>
+    </a>
+    <nav class="menu">
+      <a href="./" aria-current="page">Início</a>
+      <a href="repositorio.html">Repositório</a>
+      <a class="so-largo" data-repo href="https://github.com/poluccas/aplicativos-quimica">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <span class="selo">UNIFAL-MG · Química Analítica Instrumental</span>
+      <h1>Aplicativos para tratar dados de laboratório</h1>
+      <p>Ferramentas gratuitas para as aulas práticas: titulações, curva analítica e planejamento de experimentos. Abrem no navegador do computador ou do celular, sem cadastro.</p>
+      <div class="acoes">
+        <a class="btn btn-claro" href="#apps">Ver aplicativos</a>
+        <a class="btn btn-contorno" href="repositorio.html">Baixar e instalar</a>
+      </div>
+    </div>
+    <svg class="hero-curva" viewBox="0 0 200 150" aria-hidden="true">
+      <path class="ax" d="M20 10 V130 H190"/>
+      <path class="d1" d="M24 126 C66 126 82 122 87 104 C91 84 93 44 98 44 C103 44 105 84 109 104 C114 122 140 126 186 126"/>
+      <path class="ln" d="M24 112 C70 110 88 104 98 76 C106 48 120 38 186 34"/>
+      <circle class="pt" cx="98" cy="76" r="5"/>
+      <text x="150" y="145">V (mL)</text><text x="2" y="18">pH</text>
+    </svg>
+  </div>
+</section>
+
+<main>
+  <section class="secao" id="apps">
+    <div class="wrap">
+      <div class="secao-titulo">
+        <div>
+          <h2>Aplicativos</h2>
+          <p><span class="contador" id="total-apps"></span> ferramentas disponíveis, todas com uso livre.</p>
+        </div>
+      </div>
+      <div class="grade" id="grade-apps"></div>
+    </div>
+  </section>
+
+  <section class="secao faixa">
+    <div class="wrap pilares">
+      <div class="pilar">
+        <h3><span>⚡</span>Direto no navegador</h3>
+        <p>Nada para instalar. Funciona no Chrome, Edge, Firefox e Safari, inclusive no celular.</p>
+      </div>
+      <div class="pilar">
+        <h3><span>📲</span>Na tela inicial</h3>
+        <p>Pode ser adicionado à tela inicial do celular ou instalado no computador como um app.</p>
+      </div>
+      <div class="pilar">
+        <h3><span>🔓</span>Uso livre</h3>
+        <p>Pode usar, copiar e adaptar, citando o autor (licença CC BY 4.0).</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="rodape">
+  <div class="wrap">
+    <span>© <span id="ano">2026</span> Prof. Dr. Pedro O. Luccas · UNIFAL-MG · <a href="https://github.com/poluccas/aplicativos-quimica/blob/main/LICENSE">CC BY 4.0</a></span>
+    <span><a href="repositorio.html">Repositório</a> · <a data-repo href="https://github.com/poluccas/aplicativos-quimica">Código no GitHub</a></span>
+  </div>
+</footer>
+
+<script src="assets/apps.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>
