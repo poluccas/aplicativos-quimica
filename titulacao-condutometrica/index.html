@@ -78,7 +78,7 @@ label.field{display:flex;flex-direction:column;gap:5px;font-size:.82rem;font-wei
 .seg-head span{font-size:.78rem;color:var(--muted)}
 .seg-range{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .seg-range label{font-size:.75rem;font-weight:600;color:var(--muted);display:flex;flex-direction:column;gap:4px}
-.seg-range input{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;font-size:.98rem;text-align:center;outline:none;width:100%}
+.seg-range input{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;font-size:1rem;text-align:center;outline:none;width:100%}
 .seg-range input:focus{border-color:var(--brand)}
 .seg-eq{margin-top:8px;font-family:ui-monospace,Consolas,monospace;font-size:.84rem;color:var(--ink);word-break:break-word}
 .seg-eq .r{color:var(--muted)}
@@ -667,6 +667,16 @@ async function baixar(conteudo, nome, mime, ext){
       const h = await window.showSaveFilePicker({suggestedName:nome, types:[{description:ext.toUpperCase(), accept:{[mime]:['.'+ext]}}]});
       const w = await h.createWritable(); await w.write(blob); await w.close();
       toast(`Arquivo salvo: ${h.name}`); return;
+    } catch(e){ if (e && e.name === 'AbortError') return; }
+  }
+  // iPhone e Android: a folha de compartilhamento é mais confiável para salvar o arquivo
+  if (navigator.canShare && navigator.maxTouchPoints > 0){
+    try {
+      const arq = new File([blob], nome, {type:mime});
+      if (navigator.canShare({files:[arq]})){
+        await navigator.share({files:[arq], title:nome});
+        return;
+      }
     } catch(e){ if (e && e.name === 'AbortError') return; }
   }
   const url = URL.createObjectURL(blob);

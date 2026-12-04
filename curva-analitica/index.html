@@ -481,8 +481,8 @@
                 <h2 class="section-title">Entrada de Dados</h2>
                 
                 <div class="input-group">
-                    <input type="number" id="x-input" placeholder="Concentração" step="any" inputmode="decimal">
-                    <input type="number" id="y-input" placeholder="Sinal" step="any" inputmode="decimal">
+                    <input type="text" id="x-input" placeholder="Concentração" inputmode="decimal" autocomplete="off">
+                    <input type="text" id="y-input" placeholder="Sinal" inputmode="decimal" autocomplete="off">
                     <button id="add-point">Adicionar</button>
                 </div>
                 
@@ -519,7 +519,7 @@
                         Conc = (Sinal - b) / a
                     </div>
                     <div class="calculation-inputs">
-                        <input type="number" id="y-calc-input" placeholder="Digite o Sinal" step="any" inputmode="decimal">
+                        <input type="text" id="y-calc-input" placeholder="Digite o Sinal" inputmode="decimal" autocomplete="off">
                         <button class="btn btn-success" id="calculate-x">Calcular</button>
                     </div>
                     <div class="calculation-result" id="x-result" style="display: none;">
@@ -584,10 +584,16 @@
             updateDisplay();
         }
 
+        // Aceita vírgula ou ponto como separador decimal (teclado do celular)
+        function lerNumero(s) {
+            s = String(s).trim().replace(/\s/g, '').replace(',', '.');
+            return s === '' || isNaN(s) ? NaN : parseFloat(s);
+        }
+
         // Função para adicionar ponto
         function addPoint() {
-            const x = parseFloat(xInput.value);
-            const y = parseFloat(yInput.value);
+            const x = lerNumero(xInput.value);
+            const y = lerNumero(yInput.value);
             
             if (isNaN(x) || isNaN(y)) {
                 alert('Por favor, insira valores numéricos válidos para Concentração e Sinal');
@@ -812,7 +818,7 @@
 
         // Função para calcular Concentração a partir do Sinal
         function calculateXFromY() {
-            const yValue = parseFloat(yCalcInput.value);
+            const yValue = lerNumero(yCalcInput.value);
             
             if (isNaN(yValue)) {
                 alert('Por favor, insira um valor numérico válido para o Sinal');
