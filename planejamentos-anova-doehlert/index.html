@@ -1,0 +1,2507 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Planejamentos, ANOVA & Doehlert</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+    <style>
+        body { background-color: #f8f9fa; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .card { border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .table-sm th, .table-sm td { font-size: 0.85rem; vertical-align: middle; }
+        .plot-container-custom { width: 100%; height: 500px; margin-bottom: 20px; border: 1px solid #e9ecef; border-radius: 8px; }
+
+        .estimativas-container { background-color: #f0f7ff; border: 1px solid #cce5ff; border-radius: 8px; padding: 15px; }
+        .estimativa-item { background-color: white; border-radius: 6px; padding: 10px 15px; margin-bottom: 10px; border-left: 5px solid #0d6efd; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .estimativa-label { font-size: 0.85rem; font-weight: bold; color: #0d6efd; display: block; margin-bottom: 5px; }
+        .estimativa-value { font-family: 'Consolas', 'Monaco', monospace; font-size: 1.2rem; font-weight: bold; color: #212529; }
+        .formula-explicativa { font-size: 0.8rem; color: #6c757d; font-style: italic; margin-top: 4px; }
+
+        .sig-ok { background-color: #d4edda; color: #155724; padding: 2px 6px; border-radius: 4px; font-weight: bold; }
+        .sig-no { background-color: #f8d7da; color: #721c24; padding: 2px 6px; border-radius: 4px; font-weight: bold; }
+
+        .nao-aplica { text-align: center; padding: 40px; background-color: #f8f9fa; border: 1px dashed #adb5bd; border-radius: 8px; color: #6c757d; font-size: 1.1rem; }
+
+        .legenda-x-container { display: flex; align-items: center; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+        .legenda-x-container label { font-weight: 600; font-size: 14px; color: #1a3b4f; }
+        .legenda-x-container input { padding: 4px 10px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px; width: 180px; }
+        .legenda-x-container button { padding: 4px 14px; border-radius: 6px; border: none; background: #1f6e8c; color: white; font-size: 13px; cursor: pointer; }
+        .legenda-x-container button:hover { background: #145066; }
+
+        /* ---- Grade tipo planilha para Matriz X / Y ---- */
+        .grid-scroll { overflow-x: auto; border: 1px solid #dbe2ea; border-radius: 8px; max-height: 340px; overflow-y: auto; }
+        table.grid-table { border-collapse: collapse; font-size: 0.8rem; background: white; }
+        table.grid-table th, table.grid-table td { border: 1px solid #dbe2ea; padding: 0; text-align: center; }
+        table.grid-table th { background: #eef2f7; color: #1a3b4f; font-weight: 700; padding: 5px 4px; position: sticky; top: 0; z-index: 1; white-space: nowrap; }
+        table.grid-table td.grid-rownum { background: #f6f8fa; color: #8a97a6; font-weight: 600; padding: 0 6px; min-width: 28px; }
+        table.grid-table input { width: 72px; border: none; text-align: center; padding: 4px 2px; font-family: 'Consolas','Monaco',monospace; font-size: 0.8rem; background: transparent; }
+        /* Matriz X pode mostrar "valor real (valor codificado)" — coluna mais larga que a Matriz Y para caber tudo sem cortar. */
+        #grid-x input { width: 168px; }
+        table.grid-table input:focus { outline: 2px solid #0d6efd; background: #eaf2ff; }
+        table.grid-table input[readonly] { color: #4a5568; background: #f8fafc; cursor: default; }
+        table.grid-table tr:nth-child(even) td:not(.grid-rownum) input:not(:focus) { background-color: #fafbfc; }
+        .grid-caption { font-size: 0.78rem; color: #6c757d; margin: 4px 0 8px; }
+
+        .info-planejamento { background:#f0f7ff; border:1px solid #cce5ff; border-radius:8px; padding:10px 14px; font-size:0.85rem; }
+        .info-planejamento b { color:#0d6efd; }
+        .alias-word { font-family: 'Consolas','Monaco',monospace; }
+    </style>
+</head>
+<body>
+
+<div class="container-fluid py-4 px-4">
+    <h2 class="text-center mb-1 text-primary fw-bold">Calculadora de Planejamentos, ANOVA & Doehlert</h2>
+    <p class="text-center text-muted small mb-4">Prof. Dr. Pedro O. Luccas</p>
+
+    <div class="row">
+        <div class="col-lg-4 col-md-5">
+            <div class="card p-3">
+                <h5 class="card-title fw-bold">1. Gerenciamento</h5>
+                <div class="d-flex gap-2 mb-2">
+                    <button class="btn btn-outline-success btn-sm w-50 fw-bold" onclick="salvarDadosJSON()">💾 Salvar</button>
+                    <label class="btn btn-outline-primary btn-sm w-50 fw-bold m-0">📂 Abrir <input type="file" id="file-input" accept=".json" onchange="carregarDadosJSON(event)" hidden></label>
+                </div>
+                <button class="btn btn-outline-primary btn-sm w-100 fw-bold" onclick="gerarRelatorio()">📄 Gerar Relatório (imprimir / exportar)</button>
+            </div>
+
+            <div class="card p-3">
+                <h5 class="card-title fw-bold">2. Planejamento</h5>
+                <div class="mb-2">
+                    <label class="form-label fw-bold small">Família:</label>
+                    <select id="select-familia" class="form-select form-select-sm" onchange="onMudarFamilia()">
+                        <option value="fatorial" selected>Fatorial / Fracionário — 2^(k-n)</option>
+                        <option value="ccd">CCD (Composto Central)</option>
+                        <option value="doehlert">Doehlert (Valores Reais)</option>
+                    </select>
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="form-label fw-bold small">k (nº de fatores):</label>
+                        <input type="number" id="input-k" class="form-control form-control-sm" min="2" max="8" value="3" onchange="onMudarKN()">
+                    </div>
+                    <div class="col-6" id="wrapper-n">
+                        <label class="form-label fw-bold small">n (fracionamento):</label>
+                        <input type="number" id="input-n" class="form-control form-control-sm" min="0" max="6" value="0" onchange="onMudarKN()">
+                    </div>
+                </div>
+                <div class="form-check mb-2" id="wrapper-centro-check">
+                    <input class="form-check-input" type="checkbox" id="check-centro" onchange="onMudarKN()">
+                    <label class="form-check-label small fw-bold" for="check-centro">+ ponto central</label>
+                </div>
+                <div class="mb-2" id="wrapper-nc">
+                    <label class="form-label fw-bold small">Nº de réplicas no ponto central:</label>
+                    <input type="number" id="input-nc" class="form-control form-control-sm" min="1" max="10" value="3" onchange="onMudarKN()">
+                </div>
+                <div class="info-planejamento mb-2" id="info-planejamento">Configure e clique em "Gerar Planejamento".</div>
+                <button class="btn btn-primary btn-sm w-100 fw-bold mb-2" onclick="gerarPlanejamento()">⚙️ Gerar Planejamento</button>
+
+                <div class="mb-2 mt-2">
+                    <label class="form-label fw-bold small">Nome da Resposta (Y):</label>
+                    <input type="text" id="nome-y" class="form-control form-control-sm" value="Resposta (Y)">
+                </div>
+                <div id="container-nomes-x" class="mb-2"></div>
+            </div>
+
+            <div class="card p-3">
+                <h5 class="card-title fw-bold">3. Método de Erro (Variância)</h5>
+                <select id="select-metodo-erro" class="form-select form-select-sm" onchange="onMudarMetodoErro()">
+                    <option value="duplicata" selected>Duplicata em todos os ensaios (s²p)</option>
+                    <option value="centro">Réplica no ponto central</option>
+                </select>
+                <div class="formula-explicativa mt-1" id="txt-metodo-erro">Define como o erro puro é estimado. "Duplicata" mede cada ensaio 2 vezes (colunas Y1, Y2). "Réplica no ponto central" mede cada ensaio 1 vez só (coluna Y), e usa as réplicas do ponto central (várias linhas) para estimar o erro.</div>
+            </div>
+
+            <div class="card p-3">
+                <h5 class="card-title fw-bold">4. Dados</h5>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <label id="label-matriz-x" class="form-label fw-bold small mb-1">Matriz X (Codificada):</label>
+                        <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.72rem;" onclick="copiarTabelaPorSeletor('#grid-x', event)">📋 Copiar</button>
+                    </div>
+                    <div class="grid-scroll"><table class="grid-table" id="grid-x"></table></div>
+                    <div class="grid-caption" id="ajuda-matriz-x">Gerada automaticamente. Cole um bloco copiado do Excel diretamente sobre a grade — ele se distribui pelas células a partir do ponto colado.</div>
+                </div>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <label id="label-matriz-y" class="form-label fw-bold small mb-1">Matriz Y (Duplicatas Y1, Y2):</label>
+                        <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.72rem;" onclick="copiarTabelaPorSeletor('#grid-y', event)">📋 Copiar</button>
+                    </div>
+                    <div class="grid-scroll"><table class="grid-table" id="grid-y"></table></div>
+                    <div class="grid-caption">Cole um bloco copiado do Excel diretamente sobre a grade.</div>
+                </div>
+                <div class="d-flex gap-2 mb-3">
+                    <button class="btn btn-outline-secondary btn-sm w-50" onclick="carregarExemplo()">🎲 Exemplo</button>
+                    <button class="btn btn-primary btn-sm w-50 fw-bold" onclick="processarModelo()">Calcular</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-8 col-md-7">
+            <div class="card p-3">
+                <h5 class="card-title text-success fw-bold">Equação do Modelo</h5>
+                <div class="small fw-bold text-secondary mb-1">Coeficientes Codificados</div>
+                <div id="eq-container" class="alert alert-secondary text-break font-monospace fw-bold" style="font-size: 0.9rem;">Aguardando...</div>
+                <div class="small fw-bold text-success mb-1">Coeficientes em Valores Reais</div>
+                <div id="eq-container-real" class="alert alert-light border text-muted" style="font-size: 0.9rem;">Preencha o valor real mínimo e máximo de cada variável (seção "2. Planejamento") para calcular a equação em valores reais.</div>
+                <div id="nota-interacoes" class="alert alert-warning py-2 mb-2" style="display:none; font-size:0.82rem;"></div>
+                <div id="opt-container-wrapper" style="display: none;">
+                    <h6 class="mt-2 text-primary fw-bold">Ponto Estacionário (Máximo)</h6>
+                    <div id="opt-container" class="row g-2 text-center"></div>
+                </div>
+            </div>
+
+            <div class="card p-3">
+                <ul class="nav nav-tabs" id="myTab" role="tablist">
+                    <li class="nav-item"><button class="nav-link active fw-bold" data-bs-toggle="tab" data-bs-target="#coef-tab">Coeficientes</button></li>
+                    <li class="nav-item" id="efeitos-tab-btn" style="display: none;"><button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#efeitos-tab">Efeitos</button></li>
+                    <li class="nav-item" id="pooled-tab-btn" style="display: none;"><button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#pooled-tab">Detalhe do Erro</button></li>
+                    <li class="nav-item" id="anova-tab-btn" style="display: block;"><button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#anova-tab">ANOVA</button></li>
+                    <li class="nav-item" id="confund-tab-btn" style="display: none;"><button class="nav-link fw-bold text-primary" data-bs-toggle="tab" data-bs-target="#confund-tab">🔗 Confundimento</button></li>
+                    <li class="nav-item" id="pareto-tab-btn" style="display: none;"><button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#pareto-tab">📊 Pareto</button></li>
+                    <li class="nav-item" id="normal-tab-btn" style="display: none;"><button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#normal-tab">📈 Gráfico Normal</button></li>
+                </ul>
+                <div class="tab-content pt-3">
+
+                    <div class="tab-pane fade show active" id="coef-tab">
+                        <div class="text-end mb-1"><button type="button" class="btn btn-sm btn-outline-secondary" onclick="copiarTabelaPorSeletor(document.getElementById('tbody-coef').closest('table'), event)">📋 Copiar tabela</button></div>
+                        <table class="table table-striped table-sm">
+                            <thead class="table-light"><tr><th>Termo</th><th>Coeficiente</th></tr></thead>
+                            <tbody id="tbody-coef"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="tab-pane fade" id="efeitos-tab">
+                        <div class="text-end mb-1"><button type="button" class="btn btn-sm btn-outline-secondary" onclick="copiarTabelaPorSeletor(document.getElementById('tbody-efeitos').closest('table'), event)">📋 Copiar tabela</button></div>
+                        <table class="table table-striped table-sm">
+                            <thead class="table-light">
+                                <tr><th>Efeito</th><th>Valor</th><th>Erro Padrão (s)</th><th>IC 95%</th><th>Significância</th><th>Confundido com</th></tr>
+                            </thead>
+                            <tbody id="tbody-efeitos"></tbody>
+                        </table>
+                        <div id="conclusao-efeitos" class="alert alert-light border mt-3"></div>
+                    </div>
+
+                    <div class="tab-pane fade" id="pooled-tab">
+                        <div class="row">
+                            <div class="col-md-7">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <h6 class="fw-bold text-primary mb-0" id="titulo-detalhe-erro">1. Observações usadas na estimativa do erro</h6>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="copiarTabelaPorSeletor('#tabela-pooled-si', event)">📋 Copiar</button>
+                                </div>
+                                <table class="table table-bordered table-sm" id="tabela-pooled-si">
+                                    <thead class="table-light"><tr><th>i</th><th>Níveis / Ponto</th><th>Y1</th><th>Y2</th><th>Média</th><th>s²</th></tr></thead>
+                                    <tbody id="tbody-pooled-si"></tbody>
+                                </table>
+                            </div>
+                            <div class="col-md-5">
+                                <h6 class="fw-bold text-primary mb-3">2. Estimativas</h6>
+                                <div class="estimativas-container">
+                                    <div class="estimativa-item">
+                                        <span class="estimativa-label">MQ Erro Puro (variância do erro)</span>
+                                        <span class="estimativa-value" id="val-sp2">-</span>
+                                        <div class="formula-explicativa" id="txt-sp2">-</div>
+                                    </div>
+                                    <div class="estimativa-item">
+                                        <span class="estimativa-label">GL do Erro Puro</span>
+                                        <span class="estimativa-value" id="val-gl">-</span>
+                                    </div>
+                                    <div class="estimativa-item" id="wrap-vefeito">
+                                        <span class="estimativa-label">V(Efeito) / s(Efeito)</span>
+                                        <span class="estimativa-value" id="val-vefeito">-</span>
+                                        <div class="formula-explicativa" id="val-sefeito">-</div>
+                                    </div>
+                                    <div class="estimativa-item">
+                                        <span class="estimativa-label">t crítico (95%)</span>
+                                        <span class="estimativa-value" id="val-tcrit">-</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tab-pane fade" id="anova-tab">
+                        <div class="text-end mb-1"><button type="button" class="btn btn-sm btn-outline-secondary" onclick="copiarTabelaPorSeletor('#anova-content table', event)">📋 Copiar tabela</button></div>
+                        <div id="anova-content"></div>
+                    </div>
+
+                    <div class="tab-pane fade" id="confund-tab">
+                        <div class="text-end mb-1"><button type="button" class="btn btn-sm btn-outline-secondary" onclick="copiarTabelaPorSeletor('#confund-content table', event)">📋 Copiar tabela</button></div>
+                        <div id="confund-content"></div>
+                    </div>
+
+                    <div class="tab-pane fade" id="pareto-tab">
+                        <div class="legenda-x-container">
+                            <label for="legendaX">Título do eixo X:</label>
+                            <input type="text" id="legendaX" value="Efeito" onchange="atualizarLegendaX()">
+                            <button onclick="atualizarLegendaX()">Atualizar</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" onclick="copiarGraficoComoImagem('pareto-content', event)">📋 Copiar imagem</button>
+                        </div>
+                        <div id="pareto-content" style="width:100%; min-height:320px;"></div>
+                    </div>
+
+                    <div class="tab-pane fade" id="normal-tab">
+                        <div id="nota-grafico-normal" class="alert alert-light border mb-3" style="font-size:0.85rem;"></div>
+                        <div class="row g-3 mb-3">
+                            <div class="col-12">
+                                <div class="text-end mb-1"><button type="button" class="btn btn-sm btn-outline-secondary" onclick="copiarGraficoComoImagem('normal-prob-content', event)">📋 Copiar imagem</button></div>
+                                <div id="normal-prob-content" style="width:100%; min-height:460px;"></div>
+                            </div>
+                            <div class="col-12">
+                                <div class="text-end mb-1"><button type="button" class="btn btn-sm btn-outline-secondary" onclick="copiarGraficoComoImagem('normal-z-content', event)">📋 Copiar imagem</button></div>
+                                <div id="normal-z-content" style="width:100%; min-height:460px;"></div>
+                            </div>
+                        </div>
+                        <div class="text-end mb-1"><button type="button" class="btn btn-sm btn-outline-secondary" onclick="copiarTabelaPorSeletor(document.getElementById('tbody-normal').closest('table'), event)">📋 Copiar tabela</button></div>
+                        <table class="table table-striped table-sm">
+                            <thead class="table-light"><tr><th>Ordem</th><th>Efeito</th><th>Valor</th><th>Região de probabilidade cumulativa (%)</th><th>Ponto central (%)</th><th>Z</th><th>Avaliação</th></tr></thead>
+                            <tbody id="tbody-normal"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card p-3">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                    <h5 class="card-title text-primary fw-bold mb-0">Superfícies de Resposta 3D</h5>
+                    <div class="d-flex flex-wrap gap-2">
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Eixos das superfícies" id="grupo-eixo-superficie">
+                            <button type="button" id="btn-eixo-cod" class="btn btn-primary fw-bold" onclick="alternarEixoSuperficies('codificado')">🔢 Eixos Codificados</button>
+                            <button type="button" id="btn-eixo-real" class="btn btn-outline-primary fw-bold" onclick="alternarEixoSuperficies('real')">🌡️ Eixos Reais</button>
+                        </div>
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Estilo de cor das superfícies">
+                            <button type="button" id="btn-cor-colorido" class="btn btn-primary fw-bold" onclick="alternarCorSuperficies('colorido')">🎨 Colorido</button>
+                            <button type="button" id="btn-cor-cinza" class="btn btn-outline-secondary fw-bold" onclick="alternarCorSuperficies('cinza')">⚫ Preto e Branco</button>
+                        </div>
+                    </div>
+                </div>
+                <div id="painel-paleta-cor" class="d-none flex-wrap align-items-center gap-2 mb-3 p-2 border rounded bg-light">
+                    <label class="fw-bold small mb-0" for="select-paleta">🎨 Paleta:</label>
+                    <select id="select-paleta" class="form-select form-select-sm" style="width:auto;" onchange="onMudarPaleta()">
+                        <option value="Viridis">Viridis (padrão)</option>
+                        <option value="Plasma">Plasma</option>
+                        <option value="Inferno">Inferno</option>
+                        <option value="Magma">Magma</option>
+                        <option value="Cividis">Cividis</option>
+                        <option value="Turbo">Turbo</option>
+                        <option value="Jet">Jet</option>
+                        <option value="Rainbow">Arco-íris</option>
+                        <option value="Portland">Portland</option>
+                        <option value="RdBu">Vermelho – Azul</option>
+                        <option value="YlOrRd">Amarelo – Laranja – Vermelho</option>
+                        <option value="YlGnBu">Amarelo – Verde – Azul</option>
+                        <option value="Blues">Azuis</option>
+                        <option value="Greens">Verdes</option>
+                        <option value="personalizado">✏️ Personalizado…</option>
+                    </select>
+                    <span id="paleta-custom-controles" class="d-none flex-wrap align-items-center gap-2">
+                        <label class="small mb-0 text-muted" for="cor-custom-inicio">Início</label>
+                        <input type="color" id="cor-custom-inicio" value="#3b1f73" class="form-control form-control-color form-control-sm" title="Cor inicial (valor mais baixo)" oninput="atualizarPreviewPaletaPersonalizada()">
+                        <div class="form-check form-check-inline mb-0">
+                            <input class="form-check-input" type="checkbox" id="chk-cor-meio" checked onchange="atualizarPreviewPaletaPersonalizada()">
+                            <label class="form-check-label small" for="chk-cor-meio">meio</label>
+                        </div>
+                        <input type="color" id="cor-custom-meio" value="#20908c" class="form-control form-control-color form-control-sm" title="Cor do meio" oninput="atualizarPreviewPaletaPersonalizada()">
+                        <label class="small mb-0 text-muted" for="cor-custom-fim">Fim</label>
+                        <input type="color" id="cor-custom-fim" value="#fde725" class="form-control form-control-color form-control-sm" title="Cor final (valor mais alto)" oninput="atualizarPreviewPaletaPersonalizada()">
+                        <div id="preview-cor-custom" style="width:90px;height:22px;border-radius:5px;border:1px solid #ccc;"></div>
+                        <button type="button" class="btn btn-sm btn-primary fw-bold" onclick="aplicarPaletaPersonalizada()">Aplicar</button>
+                    </span>
+                </div>
+                <div id="painel-intervalos-superficie" class="mb-3"></div>
+                <div id="surfaces-wrapper"></div>
+            </div>
+        </div>
+    </div>
+    <footer class="text-center text-muted small py-3">© Prof. Dr. Pedro O. Luccas · UNIFAL-MG · Uso livre com atribuição (CC BY 4.0)</footer>
+</div>
+
+<script>
+// ============================================================================
+// 1. UTILITÁRIOS NUMÉRICOS (álgebra matricial + estatística)
+// ============================================================================
+function parseNum(val) { if (typeof val === 'number') return val; if (!val && val !== 0) return 0; let s = String(val).trim().replace(',', '.'); let n = parseFloat(s); return isNaN(n) ? 0 : n; }
+function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function matTranspose(A) { return A[0].map((_, c) => A.map(row => row[c])); }
+function matMultiply(A, B) { let isBVector = !Array.isArray(B[0]); let Bmat = isBVector ? B.map(x => [x]) : B; let result = A.map(row => Bmat[0].map((_, c) => row.reduce((sum, val, r) => sum + val * Bmat[r][c], 0))); return isBVector ? result.map(x => x[0]) : result; }
+function matInvert(M) {
+    let n = M.length;
+    let A = M.map((row, i) => [...row, ...Array.from({length: n}, (_, j) => (i === j ? 1 : 0))]);
+    for (let i = 0; i < n; i++) {
+        let pivot = A[i][i];
+        if (Math.abs(pivot) < 1e-8) {
+            for (let k = i + 1; k < n; k++) { if (Math.abs(A[k][i]) > Math.abs(pivot)) { [A[i], A[k]] = [A[k], A[i]]; pivot = A[i][i]; } }
+        }
+        if (Math.abs(pivot) < 1e-8) { throw new Error('Matriz singular ou quase singular (termos não identificáveis) na coluna ' + i); }
+        for (let j = 0; j < 2 * n; j++) A[i][j] /= pivot;
+        for (let k = 0; k < n; k++) { if (k !== i) { let factor = A[k][i]; for (let j = 0; j < 2 * n; j++) A[k][j] -= factor * A[i][j]; } }
+    }
+    return A.map(row => row.slice(n));
+}
+
+// Função gama-log (aproximação de Lanczos) e beta incompleta regularizada (Numerical Recipes),
+// usadas para calcular valores críticos de t e F com precisão numérica para QUALQUER grau de
+// liberdade (substitui as antigas tabelas esparsas, que não cobriam todas as combinações
+// possíveis de k/n/planejamentos deste programa).
+function lgamma(x){const g=7;const c=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];if(x<0.5)return Math.log(Math.PI/Math.sin(Math.PI*x))-lgamma(1-x);x-=1;let a=c[0];const t=x+g+0.5;for(let i=1;i<g+2;i++)a+=c[i]/(x+i);return 0.5*Math.log(2*Math.PI)+(x+0.5)*Math.log(t)-t+Math.log(a);}
+function betacf(x,a,b){const MAXIT=200,EPS=3e-9,FPMIN=1e-300;let qab=a+b,qap=a+1,qam=a-1;let c=1,d=1-qab*x/qap;if(Math.abs(d)<FPMIN)d=FPMIN;d=1/d;let h=d;for(let m=1;m<=MAXIT;m++){const m2=2*m;let aa=m*(b-m)*x/((qam+m2)*(a+m2));d=1+aa*d;if(Math.abs(d)<FPMIN)d=FPMIN;c=1+aa/c;if(Math.abs(c)<FPMIN)c=FPMIN;d=1/d;h*=d*c;aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));d=1+aa*d;if(Math.abs(d)<FPMIN)d=FPMIN;c=1+aa/c;if(Math.abs(c)<FPMIN)c=FPMIN;d=1/d;const del=d*c;h*=del;if(Math.abs(del-1)<EPS)break;}return h;}
+function betainc(x,a,b){if(x<=0)return 0;if(x>=1)return 1;const bt=Math.exp(lgamma(a+b)-lgamma(a)-lgamma(b)+a*Math.log(x)+b*Math.log(1-x));if(x<(a+1)/(a+b+2))return bt*betacf(x,a,b)/a;return 1-bt*betacf(1-x,b,a)/b;}
+function tCDF(t,df){const x=df/(df+t*t);const p=betainc(x,df/2,0.5);return t>0?1-0.5*p:0.5*p;}
+function tCritico(df,alpha=0.05){if(!(df>0))return NaN;let lo=0,hi=1000;const alvo=1-alpha/2;for(let i=0;i<200;i++){const mid=(lo+hi)/2;if(tCDF(mid,df)<alvo)lo=mid;else hi=mid;}return (lo+hi)/2;}
+function fCDF(f,d1,d2){if(f<=0)return 0;const x=d1*f/(d1*f+d2);return betainc(x,d1/2,d2/2);}
+function fCritico(d1,d2,alpha=0.05){if(!(d1>0)||!(d2>0))return NaN;let lo=0,hi=1e6;const alvo=1-alpha;for(let i=0;i<200;i++){const mid=(lo+hi)/2;if(fCDF(mid,d1,d2)<alvo)lo=mid;else hi=mid;}return (lo+hi)/2;}
+
+// Função erro (aproximação de Abramowitz & Stegun 7.1.26, erro máx. ~1.5e-7) e CDF normal padrão —
+// usadas pelo Gráfico Normal dos efeitos (seção 8b) para converter probabilidade cumulativa em
+// escore Z. O quantil (inverso da CDF) é obtido por bisseção, no mesmo estilo de tCritico/fCritico.
+function erf(x){
+    const sinal = x < 0 ? -1 : 1; x = Math.abs(x);
+    const a1=0.254829592, a2=-0.284496736, a3=1.421413741, a4=-1.453152027, a5=1.061405429, p=0.3275911;
+    const t = 1/(1+p*x);
+    const y = 1-(((((a5*t+a4)*t)+a3)*t+a2)*t+a1)*t*Math.exp(-x*x);
+    return sinal*y;
+}
+function normCDF(z){ return 0.5*(1+erf(z/Math.SQRT2)); }
+function invNorm(p){
+    if(p<=0) return -Infinity; if(p>=1) return Infinity;
+    let lo=-8, hi=8;
+    for(let i=0;i<100;i++){ const mid=(lo+hi)/2; if(normCDF(mid)<p) lo=mid; else hi=mid; }
+    return (lo+hi)/2;
+}
+
+// ============================================================================
+// 2. GERADORES DE PLANEJAMENTO (fatorial fracionário 2^(k-n), CCD genérico, Doehlert genérico)
+// ============================================================================
+function popcount(x){let c=0;while(x){c+=x&1;x>>=1;}return c;}
+function resolRomano(r){ if(r===Infinity) return 'Completo'; const map={3:'III',4:'IV',5:'V',6:'VI',7:'VII',8:'VIII',9:'IX',10:'X',11:'XI',12:'XII',13:'XIII',14:'XIV'}; return map[r] || ('R'+r); }
+// Converte uma máscara de bits (fatores presentes numa palavra) nos nomes das variáveis, unidos por "·" ou "×".
+function nomeBitsComNomes(bits, totalBits, nomesX, sep){
+    sep = sep || '·';
+    let partes = [];
+    for(let b=0;b<totalBits;b++) if(bits & (1<<b)) partes.push(nomesX[b] || ('X'+(b+1)));
+    return partes.join(sep);
+}
+// Limita a exibição de relações definidoras muito longas (2^n - 1 palavras, que cresce rápido para n grande).
+function juntarPalavrasLimitado(words, k, nomesX, limite){
+    limite = limite || 15;
+    if(words.length <= limite) return words.map(w=>nomeBitsComNomes(w,k,nomesX,'·')).join(' = ');
+    return words.slice(0,limite).map(w=>nomeBitsComNomes(w,k,nomesX,'·')).join(' = ') + ` … (+${words.length-limite} palavras)`;
+}
+
+// Busca exaustiva (com poda) pela combinação de n geradores que maximiza a resolução e minimiza a
+// aberração — validada contra 14 casos-livro-texto (k=3..8, diversos n), todos batendo exatamente.
+function escolherGeradoresOtimo(p, n){
+    const candidatos = [];
+    for(let m=1; m<(1<<p); m++) candidatos.push(m);
+    candidatos.sort((a,b)=> popcount(b)-popcount(a) || a-b);
+    let melhorGlobal = null;
+    function resGrupo(grp){ let m=Infinity; for(const w of grp) if(w!==0){ const l=popcount(w); if(l<m) m=l; } return m; }
+    function aberrGrupo(grp,res){ let c=0; for(const w of grp) if(w!==0 && popcount(w)===res) c++; return c; }
+    function recComb(startIdx, chosenIdxs, group){
+        if(chosenIdxs.length === n){
+            const res = resGrupo(group); const aberr = aberrGrupo(group, res);
+            if(!melhorGlobal || res>melhorGlobal.res || (res===melhorGlobal.res && aberr<melhorGlobal.aberr)){
+                melhorGlobal = {res, aberr, wordsIdx: chosenIdxs.slice(), group: group.slice()};
+            }
+            return;
+        }
+        if(group.length>1){ const resParcial = resGrupo(group); if(melhorGlobal && resParcial < melhorGlobal.res) return; }
+        const i = chosenIdxs.length; const newBit = 1 << (p+i);
+        for(let idx=startIdx; idx<candidatos.length; idx++){
+            const baseMask = candidatos[idx]; const word = baseMask | newBit;
+            const novos = group.map(g=>g^word); const grupoNovo = group.concat(novos);
+            recComb(idx+1, chosenIdxs.concat([idx]), grupoNovo);
+        }
+    }
+    recComb(0, [], [0]);
+    const words = melhorGlobal.wordsIdx.map((idx,i)=> candidatos[idx] | (1<<(p+i)) );
+    return { chosenWords: words, definingWords: melhorGlobal.group.filter(w=>w!==0), resolution: melhorGlobal.res, aberration: melhorGlobal.aberr, p, n };
+}
+
+// Gera a matriz codificada (±1) de um fatorial completo 2^k (n=0) ou fracionário 2^(k-n).
+function gerarFatorial(k, n){
+    if(n===0){
+        const rows=[];
+        for(let r=0;r<(1<<k);r++){ const row=[]; for(let b=0;b<k;b++) row.push(((r>>b)&1)===0?-1:1); rows.push(row); }
+        return {rows, chosenWords:[], definingWords:[], resolution:Infinity, aberration:0, p:k, n:0};
+    }
+    const p = k-n;
+    const {chosenWords, definingWords, resolution, aberration} = escolherGeradoresOtimo(p,n);
+    const nRows = 1<<p;
+    const rows=[];
+    for(let r=0;r<nRows;r++){
+        const base=[]; for(let b=0;b<p;b++) base.push(((r>>b)&1)===0?-1:1);
+        const row = base.slice();
+        for(let i=0;i<n;i++){
+            const mask = chosenWords[i] & ~(1<<(p+i));
+            let prod=1; for(let b=0;b<p;b++) if(mask&(1<<b)) prod*=base[b];
+            row.push(prod);
+        }
+        rows.push(row);
+    }
+    return {rows, chosenWords, definingWords, resolution, aberration, p, n};
+}
+
+// Escolhe o núcleo fatorial mais fracionado possível para o CCD, mantendo resolução >= V
+// (suficiente para o modelo quadrático: efeitos lineares limpos de 2fi's, 2fi's não confundidos entre si).
+function escolherFracaoParaCCD(k){
+    let melhorN = 0;
+    for(let n=0; n<=k-2; n++){
+        const p = k-n;
+        if(n===0) continue;
+        if((1<<p)-1 < n) continue;
+        const {resolution} = escolherGeradoresOtimo(p,n);
+        if(resolution >= 5) melhorN = n;
+    }
+    return melhorN;
+}
+
+function gerarCCD(k, nc){
+    nc = nc || 3;
+    const n = escolherFracaoParaCCD(k);
+    const nucleo = gerarFatorial(k, n);
+    const F = nucleo.rows.length;
+    const alpha = Math.pow(F, 0.25);
+    const rows = nucleo.rows.slice();
+    for(let f=0; f<k; f++){
+        const rowPos = new Array(k).fill(0); rowPos[f]=+alpha; rows.push(rowPos);
+        const rowNeg = new Array(k).fill(0); rowNeg[f]=-alpha; rows.push(rowNeg);
+    }
+    for(let c=0;c<nc;c++) rows.push(new Array(k).fill(0));
+    return { rows, alpha, n, resolution: nucleo.resolution, F, k, nc, totalRows: rows.length };
+}
+
+// Rede uniforme de Doehlert para k variáveis: projeta os vetores diferença (e_i - e_j) do simplex de
+// k+1 pontos numa base ortonormal de Helmert. Generaliza a construção clássica (antes limitada a k<=5)
+// para qualquer número de variáveis.
+function helmertBasis(kplus1){
+    const k = kplus1-1;
+    const B = Array.from({length:k}, ()=> new Array(kplus1).fill(0));
+    for(let i=1;i<=k;i++){
+        const norm = Math.sqrt(i*(i+1));
+        for(let j=0;j<i;j++) B[i-1][j]=1/norm;
+        B[i-1][i] = -i/norm;
+    }
+    return B;
+}
+function doehlertPoints(k){
+    const B = helmertBasis(k+1);
+    const pts=[];
+    for(let i=0;i<=k;i++) for(let j=0;j<=k;j++){
+        if(i===j) continue;
+        const e = new Array(k+1).fill(0); e[i]=1; e[j]=-1;
+        const proj = B.map(row => row.reduce((s,v,idx)=>s+v*e[idx],0) / Math.SQRT2);
+        pts.push(proj);
+    }
+    return pts;
+}
+function gerarDoehlert(k, nc){
+    nc = nc || 3;
+    const pts = doehlertPoints(k);
+    const rows = pts.slice();
+    for(let c=0;c<nc;c++) rows.push(new Array(k).fill(0));
+    return { rows, nPontos: pts.length, nc, totalRows: rows.length, k };
+}
+
+// ============================================================================
+// 3. MOTOR ESTATÍSTICO UNIFICADO (regressão, ANOVA, erro puro por duplicata OU ponto central)
+// ============================================================================
+// Identifica as linhas de X que são o ponto central (todas as coordenadas coded ≈ 0).
+function indicesPontoCentral(X_reais, epsilon=1e-9){
+    let idx = [];
+    for(let i=0;i<X_reais.length;i++){ if(X_reais[i].every(v=>Math.abs(v)<epsilon)) idx.push(i); }
+    if(idx.length===0){
+        // fallback: nenhuma linha é exatamente o centro — usa a mais próxima como aproximação
+        const k = X_reais[0].length, nEnsaios = X_reais.length;
+        let mediasX=[]; for(let j=0;j<k;j++){ let s=0; X_reais.forEach(r=>s+=r[j]); mediasX.push(s/nEnsaios); }
+        let melhorI=0, melhorD=Infinity;
+        for(let i=0;i<nEnsaios;i++){ let d=0; for(let j=0;j<k;j++) d+=Math.pow(X_reais[i][j]-mediasX[j],2); if(d<melhorD){melhorD=d;melhorI=i;} }
+        idx=[melhorI];
+    }
+    return idx;
+}
+
+// Erro puro. O formato de Y_raw muda com o método:
+//  - "duplicata": cada linha tem 2 medidas [y1,y2] — o erro vem da dispersão DENTRO de cada linha,
+//    somada (pooled) entre todos os ensaios.
+//  - "centro": cada linha tem 1 medida [y] só — o erro vem da dispersão ENTRE as linhas do ponto
+//    central (réplicas verdadeiras, em linhas separadas), não de pares dentro da mesma linha.
+function calcularErroPuro(metodo, X_reais, Y_raw, Y_medio, epsilon=1e-9){
+    const nEnsaios = X_reais.length;
+    if(metodo === 'centro'){
+        const idxCentro = indicesPontoCentral(X_reais, epsilon);
+        if(idxCentro.length < 2){
+            return {SQ_ErroPuro: 0, GL_ErroPuro: 0, nPontosCentro: idxCentro.length, idxCentro};
+        }
+        const obs = idxCentro.map(i=>Y_raw[i][0]);
+        const media = obs.reduce((a,b)=>a+b,0)/obs.length;
+        const SQ = obs.reduce((s,v)=>s+Math.pow(v-media,2),0);
+        return {SQ_ErroPuro: SQ, GL_ErroPuro: obs.length-1, nPontosCentro: idxCentro.length, idxCentro};
+    }
+    let SQ=0;
+    for(let i=0;i<nEnsaios;i++) SQ += Math.pow(Y_raw[i][0]-Y_medio[i],2) + Math.pow(Y_raw[i][1]-Y_medio[i],2);
+    return {SQ_ErroPuro: SQ, GL_ErroPuro: nEnsaios};
+}
+
+function calcularModelo(X_reais, Y_raw, opts){
+    const {isFatorialModel, metodoErro} = opts;
+    const formatoDuplicata = (metodoErro !== 'centro');
+    const k = X_reais[0].length, nEnsaios = X_reais.length;
+    // "duplicata": Y_raw = [[y1,y2], ...] → ajusta o modelo na média da dupla.
+    // "centro": Y_raw = [[y], ...] → ajusta o modelo diretamente na medida única de cada ensaio.
+    const Y_medio = formatoDuplicata ? Y_raw.map(([a,b])=>(a+b)/2) : Y_raw.map(([a])=>a);
+    const nTotal = formatoDuplicata ? nEnsaios*2 : nEnsaios;
+
+    function montarModelo(incluirInteracoes){
+        let X_model=[], rotulos=["bo"];
+        for(let i=1;i<=k;i++) rotulos.push(`b${i}`);
+        if(incluirInteracoes) for(let i=1;i<k;i++) for(let j=i+1;j<=k;j++) rotulos.push(`b${i}${j}`);
+        if(!isFatorialModel) for(let i=1;i<=k;i++) rotulos.push(`b${i}${i}`);
+        for(let i=0;i<nEnsaios;i++){
+            let row=[1];
+            for(let c=0;c<k;c++) row.push(X_reais[i][c]);
+            if(incluirInteracoes) for(let c1=0;c1<k-1;c1++) for(let c2=c1+1;c2<k;c2++) row.push(X_reais[i][c1]*X_reais[i][c2]);
+            if(!isFatorialModel) for(let c=0;c<k;c++) row.push(Math.pow(X_reais[i][c],2));
+            X_model.push(row);
+        }
+        return {X_model, rotulos};
+    }
+
+    let interacoesOmitidas = false;
+    let ordemMaximaAtingida = 2;
+    let termosOrdemSuperiorOmitidos = 0;
+    let X_model, rotulos, p, XtX_inv, B;
+
+    if(isFatorialModel){
+        // Em planejamentos fracionários, nem sempre todas as interações de 2ª ordem são
+        // simultaneamente estimáveis (podem estar confundidas entre si ou com efeitos principais).
+        // Tenta primeiro com interações; se a matriz não tiver posto completo, refaz só com efeitos principais.
+        ({X_model, rotulos} = montarModelo(true));
+        p = rotulos.length;
+        try{
+            if(p > nEnsaios) throw new Error('mais parâmetros que ensaios');
+            XtX_inv = matInvert(matMultiply(matTranspose(X_model), X_model));
+            B = matMultiply(XtX_inv, matMultiply(matTranspose(X_model), Y_medio));
+        }catch(e){
+            interacoesOmitidas = true;
+            ordemMaximaAtingida = 1;
+            ({X_model, rotulos} = montarModelo(false));
+            p = rotulos.length;
+            try{
+                XtX_inv = matInvert(matMultiply(matTranspose(X_model), X_model));
+                B = matMultiply(XtX_inv, matMultiply(matTranspose(X_model), Y_medio));
+            }catch(e2){ return {erro:"Matriz singular mesmo sem interações: "+e2.message}; }
+        }
+    } else {
+        // CCD/Doehlert: o modelo quadrático padrão (bo, lineares, 2fi's, quadráticos) sempre cabe
+        // nesses planejamentos. A partir dele, tenta acrescentar, UM TERMO DE CADA VEZ, cada
+        // interação possível entre 3 ou mais fatores distintos (da ordem mais baixa para a mais
+        // alta). Um termo só entra se, somado aos já aceitos, a matriz continuar com posto
+        // completo — em algumas geometrias (ex.: Doehlert) uma dada interação pode ficar
+        // linearmente dependente das demais mesmo havendo ensaios de sobra; nesse caso só ELA
+        // fica de fora, em vez de descartar o bloco inteiro daquela ordem.
+        rotulos = ["bo"];
+        for(let i=1;i<=k;i++) rotulos.push(`b${i}`);
+        for(let i=1;i<k;i++) for(let j=i+1;j<=k;j++) rotulos.push(`b${i}${j}`);
+        for(let i=1;i<=k;i++) rotulos.push(`b${i}${i}`);
+        X_model = X_reais.map(row => rotulos.map(r => avaliarTermo(r, row)));
+        try{
+            XtX_inv = matInvert(matMultiply(matTranspose(X_model), X_model));
+            B = matMultiply(XtX_inv, matMultiply(matTranspose(X_model), Y_medio));
+        }catch(e){ return {erro: "Matriz singular: não foi possível ajustar nem o modelo quadrático básico."}; }
+
+        let candidatos = [];
+        for(let ordem=3; ordem<=k; ordem++){
+            combinacoes(k, ordem).forEach(idxs => candidatos.push('b'+idxs.map(i=>i+1).join('')));
+        }
+        for(const termo of candidatos){
+            if(rotulos.length + 1 >= nEnsaios){ termosOrdemSuperiorOmitidos++; continue; } // sem GL de resíduo sobrando
+            const novaCol = X_reais.map(row => avaliarTermo(termo, row));
+            const X_modelTentativa = X_model.map((row,i) => row.concat([novaCol[i]]));
+            try{
+                const invTentativa = matInvert(matMultiply(matTranspose(X_modelTentativa), X_modelTentativa));
+                const BTentativa = matMultiply(invTentativa, matMultiply(matTranspose(X_modelTentativa), Y_medio));
+                rotulos = rotulos.concat([termo]);
+                X_model = X_modelTentativa;
+                XtX_inv = invTentativa;
+                B = BTentativa;
+                const ordemTermo = termo.length - 1; // "b123" tem 3 dígitos após o "b" -> ordem 3
+                if(ordemTermo > ordemMaximaAtingida) ordemMaximaAtingida = ordemTermo;
+            }catch(e){
+                termosOrdemSuperiorOmitidos++;
+            }
+        }
+        p = rotulos.length;
+    }
+
+    let SQ_Residuo=0, SQ_Total=0, somaY=0;
+    if(formatoDuplicata){
+        Y_raw.forEach(row=>somaY+=row[0]+row[1]);
+    } else {
+        Y_raw.forEach(row=>somaY+=row[0]);
+    }
+    const Y_global = somaY/nTotal;
+    for(let i=0;i<nEnsaios;i++){
+        const pred = X_model[i].reduce((s,v,j)=>s+v*B[j],0);
+        if(formatoDuplicata){
+            SQ_Residuo += Math.pow(Y_raw[i][0]-pred,2)+Math.pow(Y_raw[i][1]-pred,2);
+            SQ_Total += Math.pow(Y_raw[i][0]-Y_global,2)+Math.pow(Y_raw[i][1]-Y_global,2);
+        } else {
+            SQ_Residuo += Math.pow(Y_raw[i][0]-pred,2);
+            SQ_Total += Math.pow(Y_raw[i][0]-Y_global,2);
+        }
+    }
+    const SQ_Model = SQ_Total - SQ_Residuo;
+    const GL_Model = p-1, GL_Residuo = nTotal-p, GL_Total = nTotal-1;
+    const MQ_Model = SQ_Model/GL_Model, MQ_Residuo = GL_Residuo>0? SQ_Residuo/GL_Residuo : NaN;
+    const F_Reg = MQ_Residuo>0 ? MQ_Model/MQ_Residuo : NaN;
+    const FCrit_Reg = fCritico(GL_Model, GL_Residuo);
+    const R2 = SQ_Model/SQ_Total;
+
+    const {SQ_ErroPuro, GL_ErroPuro, nPontosCentro} = calcularErroPuro(metodoErro, X_reais, Y_raw, Y_medio);
+    const SQ_FaltaAjuste = SQ_Residuo - SQ_ErroPuro;
+    const GL_FaltaAjuste = GL_Residuo - GL_ErroPuro;
+    const MQ_ErroPuro = GL_ErroPuro>0 ? SQ_ErroPuro/GL_ErroPuro : NaN;
+    const MQ_FaltaAjuste = GL_FaltaAjuste>0 ? SQ_FaltaAjuste/GL_FaltaAjuste : NaN;
+    const F_FA = (GL_FaltaAjuste>0 && MQ_ErroPuro>0) ? MQ_FaltaAjuste/MQ_ErroPuro : NaN;
+    const FCrit_FA = GL_FaltaAjuste>0 ? fCritico(GL_FaltaAjuste, GL_ErroPuro) : NaN;
+
+    let efeitos=null;
+    if(isFatorialModel){
+        // nº de ensaios "fatoriais" (níveis ±1), excluindo eventuais réplicas do ponto central
+        // (que têm coordenadas 0 e não entram na razão de contraste ±1 dos efeitos).
+        let nFatorial = 0;
+        for(let i=0;i<nEnsaios;i++){ if(!X_reais[i].every(v=>Math.abs(v)<1e-9)) nFatorial++; }
+        const nPorNivel = nFatorial/2;
+        const S_Efeito = Math.sqrt(2*MQ_ErroPuro/nPorNivel);
+        const tCrit = tCritico(GL_ErroPuro);
+        const margemErro = tCrit*S_Efeito;
+        efeitos = {S_Efeito, tCrit, margemErro, GL_ErroPuro};
+    }
+
+    // Se a Matriz X estiver em modo "valores reais" (todas as k variáveis com mín/máx reais
+    // informados), reajusta o MESMO conjunto de termos (rotulos) usando os valores REAIS no lugar
+    // dos codificados. Como o modelo sempre inclui todos os termos lineares e todas as interações
+    // de 2ª ordem (necessários para "fechar" algebricamente qualquer produto de variáveis
+    // transformadas afim — real = a·codificado + b), o ajuste em valores reais reproduz a mesma
+    // superfície (mesmo R², mesmas previsões), só que com coeficientes já na escala real — pronto
+    // para usar diretamente com os valores físicos das variáveis, sem precisar decodificar nada.
+    let B_fisico = null, X_fisico = null;
+    if(opts.modoReal && opts.limitesCod && opts.limitesReais){
+        X_fisico = X_reais.map(row => row.map((v,c) => codParaReal(v, opts.limitesCod[c].min, opts.limitesCod[c].max, opts.limitesReais[c].min, opts.limitesReais[c].max)));
+        try{
+            const Xmodel_fisico = X_fisico.map(row => rotulos.map(r => avaliarTermo(r, row)));
+            const inv_fisico = matInvert(matMultiply(matTranspose(Xmodel_fisico), Xmodel_fisico));
+            B_fisico = matMultiply(inv_fisico, matMultiply(matTranspose(Xmodel_fisico), Y_medio));
+        }catch(e){ B_fisico = null; }
+    }
+
+    return { B, rotulos, p, k, SQ_Model, SQ_Residuo, SQ_Total, GL_Model, GL_Residuo, GL_Total, MQ_Model, MQ_Residuo, F_Reg, FCrit_Reg, R2,
+             SQ_ErroPuro, GL_ErroPuro, SQ_FaltaAjuste, GL_FaltaAjuste, MQ_ErroPuro, MQ_FaltaAjuste, F_FA, FCrit_FA, nPontosCentro, efeitos, interacoesOmitidas, ordemMaximaAtingida, termosOrdemSuperiorOmitidos, B_fisico, X_fisico };
+}
+
+// Todas as combinações de r índices distintos entre 0..n-1 (usado para gerar interações de
+// qualquer ordem: pares, trincas, quadras, ...).
+function combinacoes(n, r){
+    const resultado = [];
+    function rec(start, atual){
+        if(atual.length === r){ resultado.push(atual.slice()); return; }
+        for(let i=start;i<n;i++){ atual.push(i); rec(i+1, atual); atual.pop(); }
+    }
+    rec(0, []);
+    return resultado;
+}
+
+// Avalia um termo do modelo (rótulo "bo"/"b1"/"b12"/"b11"/"b134"...) num ponto xVec (produto dos
+// fatores envolvidos, ou quadrado no caso "bii") — soma de todos os termos dá a predição.
+function avaliarTermo(rotulo, xVec){
+    if(rotulo==='bo') return 1;
+    const digits = rotulo.slice(1).split('').map(Number);
+    if(digits.length===1) return xVec[digits[0]-1];
+    if(digits.length===2 && digits[0]===digits[1]) return Math.pow(xVec[digits[0]-1],2);
+    return digits.reduce((prod,d)=>prod*xVec[d-1],1);
+}
+function predizer(xVec, B, rotulos){ let z=0; for(let i=0;i<rotulos.length;i++) z += B[i]*avaliarTermo(rotulos[i], xVec); return z; }
+function nomeTermoVariavel(rotulo, nomesX){
+    const digits = rotulo.slice(1).split('').map(Number);
+    if(digits.length===1) return nomesX[digits[0]-1];
+    if(digits.length===2 && digits[0]===digits[1]) return `${nomesX[digits[0]-1]}²`;
+    return digits.map(d=>nomesX[d-1]).join('·');
+}
+
+// ============================================================================
+// 4. ESTADO GLOBAL + COMPONENTE DE GRADE (tipo planilha, com colagem estilo Excel)
+// ============================================================================
+let estado = { familia:'fatorial', k:3, n:0, temCentro:false, nc:3, metodoErro:'duplicata', nomeY:'Resposta (Y)', nomesX:['X1','X2','X3'], matrizX:[], matrizY:[], meta:null, limitesReais:[], limitesCod:[], modoReal:false };
+let currentEfeitos = {};
+let currentNomesEfeitos = [];
+let currentMargemErro = 0;
+let currentLegendaX = 'Efeito';
+let modoCorSuperficie = 'colorido';
+let paletaCorSuperficie = 'Viridis'; // nome de uma colorscale nativa do Plotly, ou 'personalizado'
+let corPersonalizadaSuperficie = { inicio: '#3b1f73', meio: '#20908c', fim: '#fde725', usarMeio: true }; // usada quando paletaCorSuperficie === 'personalizado'
+let modoEixoSuperficie = 'codificado'; // 'real' ou 'codificado' — eixo usado nos gráficos de superfície 3D
+let overridesEixoSuperficie = { real: {}, codificado: {} }; // valores iniciais/finais editados manualmente, por modo e por índice de variável (0-based)
+let ultimosDadosSuperficie = null;
+
+function fmtGridNum(v){ if(Math.abs(v) < 1e-9) v = 0; return Number(v.toFixed(4)).toString(); }
+
+function construirGrid(tableEl, nRows, nCols, headers, prefix, valores){
+    let thead = '<thead><tr><th></th>' + headers.map(h=>`<th>${escapeHtml(h)}</th>`).join('') + '</tr></thead>';
+    let tbody = '<tbody>';
+    for(let r=0;r<nRows;r++){
+        tbody += `<tr><td class="grid-rownum">${r+1}</td>`;
+        for(let c=0;c<nCols;c++){
+            let val = (valores && valores[r] && valores[r][c] !== undefined) ? valores[r][c] : '';
+            tbody += `<td><input type="text" inputmode="decimal" id="${prefix}-r${r}-c${c}" data-row="${r}" data-col="${c}" data-prefix="${prefix}" value="${escapeHtml(val)}"></td>`;
+        }
+        tbody += `</tr>`;
+    }
+    tbody += '</tbody>';
+    tableEl.innerHTML = thead + tbody;
+}
+function lerGrid(prefix, nRows, nCols){
+    let out=[];
+    for(let r=0;r<nRows;r++){
+        let row=[];
+        for(let c=0;c<nCols;c++){
+            let el = document.getElementById(`${prefix}-r${r}-c${c}`);
+            row.push(el ? parseNum(el.value) : 0);
+        }
+        out.push(row);
+    }
+    return out;
+}
+// Colagem estilo Excel: cola um bloco de células (tabulações entre colunas, quebras de linha entre
+// linhas) a partir da célula em foco, distribuindo pela grade.
+document.addEventListener('paste', function(e){
+    let target = e.target;
+    if(!target || !target.matches || !target.matches('table.grid-table input')) return;
+    let texto = (e.clipboardData || window.clipboardData).getData('text');
+    if(!texto) return;
+    e.preventDefault();
+    let linhas = texto.replace(/\r/g,'').split('\n');
+    if(linhas.length && linhas[linhas.length-1] === '') linhas.pop();
+    let startRow = parseInt(target.dataset.row), startCol = parseInt(target.dataset.col), prefix = target.dataset.prefix;
+    linhas.forEach((linha, i)=>{
+        let cols = linha.split('\t');
+        cols.forEach((valStr, j)=>{
+            let el = document.getElementById(`${prefix}-r${startRow+i}-c${startCol+j}`);
+            if(el) el.value = valStr.trim();
+        });
+    });
+});
+
+// ============================================================================
+// 5. INTERFACE — controles de planejamento, geração e nomes das variáveis
+// ============================================================================
+function atualizarControles(){
+    const familia = document.getElementById('select-familia').value;
+    let k = clamp(parseInt(document.getElementById('input-k').value)||2,2,8);
+    document.getElementById('input-k').value = k;
+    document.getElementById('wrapper-n').style.display = familia==='fatorial' ? '' : 'none';
+    document.getElementById('wrapper-centro-check').style.display = familia==='fatorial' ? '' : 'none';
+    if(familia==='fatorial'){
+        const nMax = Math.max(0,k-2);
+        const nInput = document.getElementById('input-n');
+        nInput.max = nMax;
+        let n = clamp(parseInt(nInput.value)||0,0,nMax);
+        nInput.value = n;
+        const temCentro = document.getElementById('check-centro').checked;
+        document.getElementById('wrapper-nc').style.display = temCentro ? '' : 'none';
+    } else {
+        document.getElementById('wrapper-nc').style.display = '';
+    }
+}
+function onMudarFamilia(){ atualizarControles(); }
+function onMudarKN(){ atualizarControles(); }
+
+function atualizarNomesXContainer(k){
+    const container = document.getElementById('container-nomes-x');
+    const existentes = [], minsExistentes = [], maxsExistentes = [];
+    for(let i=1;i<=8;i++){
+        const el = document.getElementById(`nome-x${i}`); existentes.push(el ? el.value : null);
+        const elMin = document.getElementById(`real-min-x${i}`); minsExistentes.push(elMin ? elMin.value : '');
+        const elMax = document.getElementById(`real-max-x${i}`); maxsExistentes.push(elMax ? elMax.value : '');
+    }
+    let html = '';
+    for(let i=1;i<=k;i++){
+        const val = existentes[i-1] || `X${i}`;
+        const minVal = minsExistentes[i-1] || '';
+        const maxVal = maxsExistentes[i-1] || '';
+        html += `<div class="mb-2 pb-2 border-bottom">
+            <div class="row align-items-center mb-1">
+                <label class="col-3 col-form-label col-form-label-sm fw-bold">X${i}:</label>
+                <div class="col-9"><input type="text" id="nome-x${i}" class="form-control form-control-sm" placeholder="Nome da variável" value="${escapeHtml(val)}"></div>
+            </div>
+            <div class="row align-items-center g-1">
+                <div class="col-3"><span class="small text-muted">Real:</span></div>
+                <div class="col-4"><input type="text" inputmode="decimal" id="real-min-x${i}" class="form-control form-control-sm" placeholder="mín." value="${escapeHtml(minVal)}" onchange="onEditarLimitesReais()"></div>
+                <div class="col-1 text-center small text-muted px-0">a</div>
+                <div class="col-4"><input type="text" inputmode="decimal" id="real-max-x${i}" class="form-control form-control-sm" placeholder="máx." value="${escapeHtml(maxVal)}" onchange="onEditarLimitesReais()"></div>
+            </div>
+        </div>`;
+    }
+    container.innerHTML = html;
+}
+function lerNomesX(k){ let arr=[]; for(let i=1;i<=k;i++){ const el=document.getElementById(`nome-x${i}`); arr.push(el && el.value ? el.value : `X${i}`); } return arr; }
+
+// Valor real mínimo/máximo de cada variável (opcional). Se TODAS as k variáveis tiverem os dois
+// campos preenchidos com min < max, o programa passa a exibir/trabalhar a Matriz X em valores reais
+// (interpolados linearmente entre os extremos codificados do planejamento e os extremos reais
+// informados) — mantendo por trás dos panos o ajuste estatístico sempre em valores codificados
+// (mais estável numericamente, evita colinearidade entre termos lineares e quadráticos).
+function lerLimitesReais(k){
+    let arr = [];
+    for(let i=1;i<=k;i++){
+        const elMin = document.getElementById(`real-min-x${i}`);
+        const elMax = document.getElementById(`real-max-x${i}`);
+        const minStr = elMin ? elMin.value.trim() : '';
+        const maxStr = elMax ? elMax.value.trim() : '';
+        if(minStr === '' || maxStr === ''){ arr.push({min:null, max:null}); continue; }
+        arr.push({min: parseNum(minStr), max: parseNum(maxStr)});
+    }
+    return arr;
+}
+function limitesReaisCompletos(limites, k){
+    if(!limites || limites.length !== k) return false;
+    return limites.every(l => l.min !== null && l.max !== null && isFinite(l.min) && isFinite(l.max) && l.max > l.min);
+}
+// Extremos (mín/máx) codificados de cada coluna do planejamento gerado — referência FIXA usada
+// para converter entre codificado e real (não deve ser recalculada a partir de edições manuais
+// da grade, senão a conversão fica inconsistente entre linhas).
+function limitesCodPorColuna(matrizCod){
+    const k = matrizCod[0].length;
+    let out = [];
+    for(let c=0;c<k;c++){ const vals = matrizCod.map(r=>r[c]); out.push({min: Math.min(...vals), max: Math.max(...vals)}); }
+    return out;
+}
+function codParaReal(codificado, minCod, maxCod, minReal, maxReal){
+    if(Math.abs(maxCod-minCod) < 1e-12) return (minReal+maxReal)/2;
+    return minReal + (codificado-minCod)/(maxCod-minCod)*(maxReal-minReal);
+}
+function realParaCod(real, minCod, maxCod, minReal, maxReal){
+    if(Math.abs(maxReal-minReal) < 1e-12) return (minCod+maxCod)/2;
+    return minCod + (real-minReal)/(maxReal-minReal)*(maxCod-minCod);
+}
+function matrizCodParaReal(matrizCod, limitesCod, limitesReais){
+    return matrizCod.map(row => row.map((v,c) => codParaReal(v, limitesCod[c].min, limitesCod[c].max, limitesReais[c].min, limitesReais[c].max)));
+}
+function matrizRealParaCod(matrizReal, limitesCod, limitesReais){
+    return matrizReal.map(row => row.map((v,c) => realParaCod(v, limitesCod[c].min, limitesCod[c].max, limitesReais[c].min, limitesReais[c].max)));
+}
+// Célula da Matriz X em modo real mostra "valor real (valor codificado)" — ex.: "200.0000 (1.0000)".
+// parseNum()/parseFloat() ignoram o que vem depois do primeiro espaço, então ler a célula de volta
+// (lerGrid) continua extraindo corretamente só o valor real, sem precisar de nenhum tratamento extra.
+function fmtCelulaXReal(valorReal, valorCod){ return `${fmtGridNum(valorReal)} (${fmtGridNum(valorCod)})`; }
+function celulasXParaExibicao(matrizCod, modoReal, limitesCod, limitesReais){
+    if(!modoReal) return matrizCod.map(r=>r.map(fmtGridNum));
+    const matrizReal = matrizCodParaReal(matrizCod, limitesCod, limitesReais);
+    return matrizReal.map((row,r) => row.map((v,c) => fmtCelulaXReal(v, matrizCod[r][c])));
+}
+
+// Rótulo e texto de ajuda da Matriz X mudam conforme o modo (codificado ou real) esteja ativo.
+function atualizarLabelMatrizX(){
+    const lbl = document.getElementById('label-matriz-x');
+    const ajuda = document.getElementById('ajuda-matriz-x');
+    if(!lbl) return;
+    if(estado.modoReal){
+        lbl.textContent = 'Matriz X (Valores Reais, com o codificado entre parênteses):';
+        if(ajuda) ajuda.textContent = 'Cada célula mostra "valor real (valor codificado)". Preenchida automaticamente a partir do valor real mínimo/máximo de cada variável (acima). Você pode editar o valor real diretamente aqui (é só o número antes do parêntese que conta) — a conversão para codificado é feita automaticamente ao calcular. Cole um bloco copiado do Excel diretamente sobre a grade.';
+    } else {
+        lbl.textContent = 'Matriz X (Codificada):';
+        if(ajuda) ajuda.textContent = 'Gerada automaticamente. Cole um bloco copiado do Excel diretamente sobre a grade — ele se distribui pelas células a partir do ponto colado. Preencha o valor real mínimo e máximo de cada variável (acima) para exibir e calcular também em valores reais.';
+    }
+}
+
+// Lê a grade Matriz X (que pode estar exibindo codificado OU real) e devolve sempre a matriz
+// CODIFICADA correspondente — fonte única usada tanto para calcular quanto para salvar em JSON,
+// evitando que as duas rotinas divirjam sobre o que "a matriz atual" significa.
+function obterMatrizXCodificadaAtual(k, nRows){
+    const limitesReaisAtuais = lerLimitesReais(k);
+    const modoReal = limitesReaisCompletos(limitesReaisAtuais, k) && estado.limitesCod && estado.limitesCod.length === k;
+    const valoresGrid = lerGrid('gx', nRows, k);
+    return { X_cod: modoReal ? matrizRealParaCod(valoresGrid, estado.limitesCod, limitesReaisAtuais) : valoresGrid, modoReal, limitesReaisAtuais };
+}
+
+// Chamado quando o usuário edita o valor real mínimo/máximo depois que o planejamento já foi
+// gerado: só reconstrói a EXIBIÇÃO da Matriz X (a partir da matriz codificada de referência),
+// trocando entre codificado e real — não mexe na Matriz Y.
+function onEditarLimitesReais(){
+    if(!estado.matrizX || !estado.matrizX.length) return;
+    const k = estado.k;
+    estado.nomesX = lerNomesX(k);
+    const limitesReaisAtuais = lerLimitesReais(k);
+    estado.limitesReais = limitesReaisAtuais;
+    if(!estado.limitesCod || estado.limitesCod.length !== k) estado.limitesCod = limitesCodPorColuna(estado.matrizX);
+    estado.modoReal = limitesReaisCompletos(limitesReaisAtuais, k);
+    const celulasX = celulasXParaExibicao(estado.matrizX, estado.modoReal, estado.limitesCod, limitesReaisAtuais);
+    construirGrid(document.getElementById('grid-x'), estado.matrizX.length, k, estado.nomesX, 'gx', celulasX);
+    atualizarLabelMatrizX();
+}
+
+function gerarPlanejamento(){
+    atualizarControles();
+    const familia = document.getElementById('select-familia').value;
+    const k = parseInt(document.getElementById('input-k').value);
+    estado.familia = familia; estado.k = k;
+
+    let rows, meta;
+    if(familia === 'fatorial'){
+        const n = parseInt(document.getElementById('input-n').value)||0;
+        const temCentro = document.getElementById('check-centro').checked;
+        const nc = temCentro ? clamp(parseInt(document.getElementById('input-nc').value)||3,1,10) : 0;
+        if(temCentro) document.getElementById('input-nc').value = nc;
+        const gerado = gerarFatorial(k, n);
+        rows = gerado.rows.slice();
+        for(let c=0;c<nc;c++) rows.push(new Array(k).fill(0));
+        estado.n = n; estado.temCentro = temCentro; estado.nc = nc;
+        meta = { tipo:'fatorial', p: gerado.p, n, chosenWords: gerado.chosenWords, definingWords: gerado.definingWords, resolution: gerado.resolution, aberration: gerado.aberration, nFatorial: gerado.rows.length, nc };
+    } else if(familia === 'ccd'){
+        const nc = clamp(parseInt(document.getElementById('input-nc').value)||3,1,10);
+        document.getElementById('input-nc').value = nc;
+        const gerado = gerarCCD(k, nc);
+        rows = gerado.rows;
+        estado.n = gerado.n; estado.temCentro = true; estado.nc = nc;
+        meta = { tipo:'ccd', n: gerado.n, resolution: gerado.resolution, alpha: gerado.alpha, F: gerado.F, nc };
+    } else {
+        const nc = clamp(parseInt(document.getElementById('input-nc').value)||3,1,10);
+        document.getElementById('input-nc').value = nc;
+        const gerado = gerarDoehlert(k, nc);
+        rows = gerado.rows;
+        estado.n = 0; estado.temCentro = true; estado.nc = nc;
+        meta = { tipo:'doehlert', nPontos: gerado.nPontos, nc };
+    }
+
+    estado.matrizX = rows;
+    estado.meta = meta;
+
+    atualizarNomesXContainer(k);
+    estado.nomesX = lerNomesX(k);
+
+    estado.metodoErro = document.getElementById('select-metodo-erro').value;
+    const colsY = colunasY(estado.metodoErro);
+
+    estado.limitesCod = limitesCodPorColuna(rows);
+    const limitesReaisAtuais = lerLimitesReais(k);
+    estado.limitesReais = limitesReaisAtuais;
+    estado.modoReal = limitesReaisCompletos(limitesReaisAtuais, k);
+    const celulasX = celulasXParaExibicao(rows, estado.modoReal, estado.limitesCod, limitesReaisAtuais);
+
+    construirGrid(document.getElementById('grid-x'), rows.length, k, estado.nomesX, 'gx', celulasX);
+    construirGrid(document.getElementById('grid-y'), rows.length, colsY.length, colsY, 'gy', null);
+    atualizarLabelMatrizX();
+    atualizarLabelMatrizY();
+
+    atualizarInfoPlanejamento();
+    atualizarVisibilidadeAbas();
+
+    document.getElementById('eq-container').innerText = 'Aguardando...';
+    const elReal = document.getElementById('eq-container-real');
+    if(elReal){
+        elReal.innerText = 'Preencha o valor real mínimo e máximo de cada variável (seção "2. Planejamento") para calcular a equação em valores reais.';
+        elReal.className = 'alert alert-light border text-muted';
+    }
+    document.getElementById('nota-interacoes').style.display = 'none';
+    document.getElementById('opt-container-wrapper').style.display = 'none';
+    document.getElementById('tbody-coef').innerHTML = '';
+    document.getElementById('tbody-efeitos').innerHTML = '';
+    document.getElementById('anova-content').innerHTML = '';
+    document.getElementById('confund-content').innerHTML = '';
+    limparGraficoPareto();
+    limparGraficoNormal();
+    document.getElementById('surfaces-wrapper').innerHTML = '';
+    document.getElementById('painel-intervalos-superficie').innerHTML = '';
+    currentEfeitos = {}; currentNomesEfeitos = []; currentMargemErro = 0;
+    ultimosDadosSuperficie = null;
+    overridesEixoSuperficie = { real: {}, codificado: {} };
+    atualizarBotoesEixoSuperficie();
+}
+
+function atualizarInfoPlanejamento(){
+    const el = document.getElementById('info-planejamento');
+    const m = estado.meta;
+    if(!m){ el.innerHTML = 'Configure e clique em "Gerar Planejamento".'; return; }
+    if(m.tipo === 'fatorial'){
+        let base = m.n===0 ? `Fatorial completo 2<sup>${estado.k}</sup> = ${m.nFatorial} ensaios` : `Fatorial fracionário 2<sup>${estado.k}-${m.n}</sup> (Resolução ${resolRomano(m.resolution)}) = ${m.nFatorial} ensaios`;
+        let html = `<b>${base}</b>`;
+        if(m.nc>0) html += ` + ${m.nc} réplicas no ponto central`;
+        if(m.n>0){
+            const gerStr = m.chosenWords.map((w,i)=> `${estado.nomesX[m.p+i]} = ${nomeBitsComNomes(w & ~(1<<(m.p+i)), estado.k, estado.nomesX)}`).join(', ');
+            html += `<br><b>Geradores:</b> ${gerStr}<br><b>Relação definidora:</b> I = ${juntarPalavrasLimitado(m.definingWords, estado.k, estado.nomesX)}`;
+        }
+        el.innerHTML = html;
+    } else if(m.tipo === 'ccd'){
+        let nucleoTxt = m.n===0? `2<sup>${estado.k}</sup> = ${m.F}` : `2<sup>${estado.k}-${m.n}</sup> (Res. ${resolRomano(m.resolution)}) = ${m.F}`;
+        el.innerHTML = `<b>CCD com ${estado.k} variáveis:</b> núcleo fatorial ${nucleoTxt} pontos + ${2*estado.k} axiais (α=${m.alpha.toFixed(3)}) + ${m.nc} centrais = ${m.F + 2*estado.k + m.nc} ensaios`;
+    } else {
+        el.innerHTML = `<b>Doehlert com ${estado.k} variáveis:</b> ${m.nPontos} pontos da rede uniforme + ${m.nc} réplicas centrais = ${m.nPontos + m.nc} ensaios`;
+    }
+}
+
+function atualizarVisibilidadeAbas(){
+    const isFatorialModel = estado.familia === 'fatorial';
+    const isFracionario = isFatorialModel && estado.n>0;
+    document.getElementById('efeitos-tab-btn').style.display = isFatorialModel ? '' : 'none';
+    document.getElementById('pareto-tab-btn').style.display = isFatorialModel ? '' : 'none';
+    document.getElementById('normal-tab-btn').style.display = isFatorialModel ? '' : 'none';
+    document.getElementById('pooled-tab-btn').style.display = '';
+    document.getElementById('confund-tab-btn').style.display = isFracionario ? '' : 'none';
+}
+
+// Formato da Matriz Y depende do método de erro escolhido: "duplicata" mede cada ensaio 2 vezes
+// (colunas Y1, Y2); "centro" mede cada ensaio 1 vez só (coluna Y) e usa as réplicas do ponto
+// central (várias LINHAS) para estimar o erro puro.
+function colunasY(metodo){ return metodo === 'centro' ? ['Y'] : ['Y1','Y2']; }
+function atualizarLabelMatrizY(){
+    const lbl = document.getElementById('label-matriz-y');
+    lbl.textContent = estado.metodoErro === 'centro' ? 'Matriz Y (1 coluna — réplicas do ponto central em linhas separadas):' : 'Matriz Y (Duplicatas Y1, Y2):';
+}
+
+// Conta quantas linhas de X são o ponto central (todas as coordenadas coded ≈ 0).
+function contarPontosCentro(X_reais){
+    let n = 0;
+    for(const row of X_reais) if(row.every(v=>Math.abs(v)<1e-9)) n++;
+    return n;
+}
+
+// Ao trocar o método de erro: se for "réplica no ponto central" e o planejamento (fatorial) ainda
+// não tiver réplicas no centro, habilita "+ ponto central" e regenera automaticamente; caso
+// contrário, só reconstrói a grade Y no formato certo (1 ou 2 colunas), mantendo o nº de linhas.
+function onMudarMetodoErro(){
+    const metodo = document.getElementById('select-metodo-erro').value;
+    const familiaAtual = document.getElementById('select-familia').value;
+    if(familiaAtual === 'fatorial' && metodo === 'centro'){
+        const chk = document.getElementById('check-centro');
+        const ncAtual = parseInt(document.getElementById('input-nc').value) || 0;
+        if(!chk.checked || ncAtual < 2){
+            chk.checked = true;
+            if(ncAtual < 2) document.getElementById('input-nc').value = 3;
+            atualizarControles();
+            gerarPlanejamento();
+            alert('O método "Réplica no ponto central" precisa de réplicas no centro do planejamento. A opção "+ ponto central" foi habilitada (com 3 réplicas) e o planejamento foi regenerado — clique em "🎲 Exemplo" ou preencha a Matriz Y novamente.');
+            return;
+        }
+    }
+    estado.metodoErro = metodo;
+    atualizarLabelMatrizY();
+    if(estado.matrizX && estado.matrizX.length){
+        const colsY = colunasY(metodo);
+        construirGrid(document.getElementById('grid-y'), estado.matrizX.length, colsY.length, colsY, 'gy', null);
+    }
+}
+
+// ============================================================================
+// 6. DADOS DE EXEMPLO (simulador genérico — funciona para qualquer família/k/n)
+// ============================================================================
+function carregarExemplo(){
+    gerarPlanejamento();
+    const k = estado.k, X_reais = estado.matrizX, isFatorialModel = estado.familia === 'fatorial';
+    const linCoef = Array.from({length:k},(_,i)=> (i%2===0? 6-i*0.3 : -(5-i*0.2)));
+    const quadCoef = Array.from({length:k},(_,i)=> -(3+i*0.2));
+    const interCoef = 0.5;
+    function trueY(x){
+        let y = 70;
+        for(let c=0;c<k;c++) y += linCoef[c]*x[c];
+        if(!isFatorialModel){
+            for(let c1=0;c1<k-1;c1++) for(let c2=c1+1;c2<k;c2++) y += interCoef*x[c1]*x[c2];
+            for(let c=0;c<k;c++) y += quadCoef[c]*x[c]*x[c];
+        } else {
+            for(let c1=0;c1<k-1;c1++) for(let c2=c1+1;c2<k;c2++) y += 0.6*interCoef*x[c1]*x[c2];
+        }
+        return y;
+    }
+    const base = Math.abs(trueY(X_reais[0])) || 70;
+    const ruido = Math.max(0.05, base*0.004);
+    let Y_raw;
+    if(estado.metodoErro === 'centro'){
+        // 1 medida por ensaio; nos pontos centrais, cada réplica (linha) recebe um ruído
+        // diferente entre si — é essa variação que estima o erro puro nesse método.
+        Y_raw = X_reais.map((x,i)=>{ const y = trueY(x); const jitter = ruido*(((i*53)%9)-4)/4; return [Number((y+jitter).toFixed(3))]; });
+    } else {
+        Y_raw = X_reais.map((x,i)=>{ const y = trueY(x); const jitter = ruido*(((i*37)%7)-3)/3; return [Number((y+jitter).toFixed(3)), Number((y-jitter*0.8).toFixed(3))]; });
+    }
+    construirGrid(document.getElementById('grid-y'), Y_raw.length, colunasY(estado.metodoErro).length, colunasY(estado.metodoErro), 'gy', Y_raw);
+    document.getElementById('nome-y').value = 'Resposta (Y)';
+    processarModelo();
+}
+
+// ============================================================================
+// 7. CÁLCULO PRINCIPAL E RENDERIZAÇÃO DOS RESULTADOS
+// ============================================================================
+function processarModelo(){
+    try{
+        const k = estado.k;
+        const nRows = estado.matrizX.length;
+        if(!nRows){ alert('Gere um planejamento primeiro (botão "⚙️ Gerar Planejamento").'); return; }
+        estado.metodoErro = document.getElementById('select-metodo-erro').value;
+        const nColsY = colunasY(estado.metodoErro).length;
+
+        // A grade da Matriz X pode estar mostrando valores codificados OU reais, dependendo de os
+        // campos de valor real mínimo/máximo (por variável) estarem todos preenchidos. O ajuste
+        // estatístico em si sempre usa valores CODIFICADOS internamente (mais estável numericamente);
+        // se a grade estiver em modo real, convertemos de volta usando os extremos codificados
+        // fixados na geração do planejamento (estado.limitesCod).
+        const { X_cod: X_reais, modoReal, limitesReaisAtuais } = obterMatrizXCodificadaAtual(k, nRows);
+        estado.limitesReais = limitesReaisAtuais;
+        estado.modoReal = modoReal;
+        const Y_raw = lerGrid('gy', nRows, nColsY);
+        estado.matrizX = X_reais;
+        estado.matrizY = Y_raw;
+        estado.nomeY = document.getElementById('nome-y').value || 'Resposta (Y)';
+        estado.nomesX = lerNomesX(k);
+
+        if(estado.metodoErro === 'centro'){
+            const nCentro = contarPontosCentro(X_reais);
+            if(nCentro < 2){
+                alert(`O método "Réplica no ponto central" precisa de pelo menos 2 réplicas no centro do planejamento (encontrada${nCentro===1?'':'s'}: ${nCentro}). Ative "+ ponto central" (fatorial) ou aumente o nº de réplicas centrais, gere o planejamento novamente e recalcule.`);
+                return;
+            }
+        }
+
+        const isFatorialModel = estado.familia === 'fatorial';
+        const resultado = calcularModelo(X_reais, Y_raw, {isFatorialModel, metodoErro: estado.metodoErro, modoReal: estado.modoReal, limitesCod: estado.limitesCod, limitesReais: limitesReaisAtuais});
+        if(resultado.erro){ alert("Erro: " + resultado.erro); return; }
+        window.__debugUltimoResultado = resultado; // uso interno/depuração (console do navegador)
+
+        renderCoeficientes(resultado);
+        renderEquacao(resultado);
+        renderNotaInteracoes(resultado);
+        renderOpt(resultado, isFatorialModel);
+        renderANOVA(resultado);
+        renderPooled(resultado, isFatorialModel);
+        atualizarVisibilidadeAbas();
+        if(isFatorialModel){ renderEfeitos(resultado); renderGraficoNormal(resultado); }
+        else { document.getElementById('tbody-efeitos').innerHTML=''; limparGraficoPareto(); limparGraficoNormal(); currentEfeitos = {}; currentNomesEfeitos = []; currentMargemErro = 0; }
+        if(isFatorialModel && estado.n>0){ renderConfundimento(); }
+        else { document.getElementById('confund-content').innerHTML=''; }
+
+        // Guarda as DUAS representações (codificada e — quando disponível — real), para permitir
+        // alternar os eixos das superfícies 3D sem precisar recalcular o modelo.
+        const temEixoReal = !!(estado.modoReal && resultado.B_fisico && resultado.X_fisico);
+        ultimosDadosSuperficie = {
+            B_cod: resultado.B, X_cod: X_reais,
+            B_real: temEixoReal ? resultado.B_fisico : null, X_real: temEixoReal ? resultado.X_fisico : null,
+            rotulos: resultado.rotulos, k, nomesX: estado.nomesX, nomeY: estado.nomeY, isFatorialModel, temEixoReal
+        };
+        // Preserva os overrides de intervalo (min/máx editados manualmente) entre recálculos, mas
+        // se o modo "real" escolhido deixou de estar disponível (ex.: limites reais apagados), volta
+        // para "codificado" automaticamente.
+        if(modoEixoSuperficie === 'real' && !temEixoReal) modoEixoSuperficie = 'codificado';
+        atualizarBotoesEixoSuperficie();
+        renderizarSuperficiesComModoAtual();
+    } catch(err) { alert("Erro: " + err.message); }
+}
+
+function renderCoeficientes(resultado){
+    let html='';
+    resultado.rotulos.forEach((r,i)=>{
+        const nome = r==='bo' ? 'b0 (Intercepto)' : `${r} (${nomeTermoVariavel(r, estado.nomesX)})`;
+        html += `<tr><td><strong>${nome}</strong></td><td class="text-primary fw-bold">${resultado.B[i].toFixed(5)}</td></tr>`;
+    });
+    document.getElementById('tbody-coef').innerHTML = html;
+}
+
+function renderEquacao(resultado){
+    const {B, rotulos} = resultado;
+    let eq = `${estado.nomeY} = ${B[0].toFixed(5)}`;
+    for(let i=1;i<rotulos.length;i++){
+        eq += ` ${B[i]>=0?'+':'-'} ${Math.abs(B[i]).toFixed(5)}·${nomeTermoVariavel(rotulos[i], estado.nomesX)}`;
+    }
+    document.getElementById('eq-container').innerText = eq;
+
+    const elReal = document.getElementById('eq-container-real');
+    if(elReal){
+        if(estado.modoReal && resultado.B_fisico){
+            const Bf = resultado.B_fisico;
+            let eqReal = `${estado.nomeY} = ${Bf[0].toFixed(5)}`;
+            for(let i=1;i<rotulos.length;i++){
+                eqReal += ` ${Bf[i]>=0?'+':'-'} ${Math.abs(Bf[i]).toFixed(5)}·${nomeTermoVariavel(rotulos[i], estado.nomesX)}`;
+            }
+            elReal.innerText = eqReal;
+            elReal.className = 'alert alert-success text-break font-monospace fw-bold';
+        } else {
+            elReal.innerText = 'Preencha o valor real mínimo e máximo de cada variável (seção "2. Planejamento") para calcular a equação em valores reais.';
+            elReal.className = 'alert alert-light border text-muted';
+        }
+    }
+}
+
+function renderNotaInteracoes(resultado){
+    const el = document.getElementById('nota-interacoes');
+    if(resultado.interacoesOmitidas){
+        el.style.display='block';
+        el.className = 'alert alert-warning py-2 mb-2';
+        el.innerHTML = '⚠️ Este planejamento fracionário não permite estimar todas as interações de 2ª ordem simultaneamente (ficam confundidas entre si ou com os efeitos principais). O modelo ajustado abaixo usa apenas os efeitos principais — consulte a aba <b>🔗 Confundimento</b> para ver o que está misturado.';
+    } else if(estado.familia !== 'fatorial' && estado.k >= 3){
+        const k = estado.k, ordem = resultado.ordemMaximaAtingida, omitidos = resultado.termosOrdemSuperiorOmitidos;
+        el.style.display='block';
+        el.className = 'alert alert-info py-2 mb-2';
+        if(omitidos === 0){
+            el.innerHTML = `ℹ️ Além dos termos lineares e quadráticos, o modelo inclui todas as interações possíveis entre as ${k} variáveis (até a interação de ${k}ª ordem).`;
+        } else {
+            el.innerHTML = `ℹ️ Além dos termos lineares e quadráticos, o modelo inclui as interações entre 3 ou mais fatores até ${ordem}ª ordem que são identificáveis neste planejamento. ${omitidos} interação(ões) de ordem superior não pôde(puderam) ser incluída(s) — por ficar(em) linearmente dependente(s) das demais nesta geometria, ou por faltarem ensaios/réplicas suficientes.`;
+        }
+    } else {
+        el.className = 'alert alert-warning py-2 mb-2';
+        el.style.display='none';
+    }
+}
+
+function renderOpt(resultado, isFatorialModel){
+    const wrapper = document.getElementById('opt-container-wrapper');
+    if(isFatorialModel){ wrapper.style.display='none'; return; }
+    const k = estado.k, B = resultado.B;
+    const idxInter = 1+k, idxQuad = 1+k+(k*(k-1))/2;
+    let B_mat=[], b_vec=[];
+    for(let i=0;i<k;i++){ let row=new Array(k).fill(0); row[i]=2*B[idxQuad+i]; B_mat.push(row); b_vec.push(-B[1+i]); }
+    let tempIdx = idxInter;
+    for(let c1=0;c1<k-1;c1++) for(let c2=c1+1;c2<k;c2++){ B_mat[c1][c2]=B[tempIdx]; B_mat[c2][c1]=B[tempIdx]; tempIdx++; }
+    try{
+        const X_opt = matMultiply(matInvert(B_mat), b_vec);
+        const Y_opt = predizer(X_opt, B, resultado.rotulos);
+        const temReal = estado.modoReal && estado.limitesCod && estado.limitesReais && estado.limitesCod.length===k && estado.limitesReais.length===k;
+        let html='';
+        X_opt.forEach((v,i)=>{
+            let blocoReal = '';
+            if(temReal){
+                const vReal = codParaReal(v, estado.limitesCod[i].min, estado.limitesCod[i].max, estado.limitesReais[i].min, estado.limitesReais[i].max);
+                blocoReal = `<div class="mt-1"><span class="text-success fw-bold">${vReal.toFixed(4)}</span><small class="d-block text-muted">(valor real)</small></div>`;
+            }
+            html += `<div class="col"><div class="p-2 border rounded bg-light"><small class="text-muted d-block">${estado.nomesX[i]}:</small><span class="${temReal?'text-primary':'text-success'} fw-bold">${v.toFixed(4)}</span><small class="d-block text-muted">${temReal?'(codificado)':''}</small>${blocoReal}</div></div>`;
+        });
+        html += `<div class="col-12 mt-2 text-start"><small class="text-muted">${escapeHtml(estado.nomeY)} previsto no ponto ótimo:</small> <span class="fw-bold text-success">${Y_opt.toFixed(4)}</span></div>`;
+        document.getElementById('opt-container').innerHTML = html;
+        wrapper.style.display='block';
+    }catch(e){
+        wrapper.style.display='block';
+        document.getElementById('opt-container').innerHTML = `<div class="col-12 text-muted">Não foi possível calcular o ponto estacionário (matriz Hessiana singular).</div>`;
+    }
+}
+
+function renderANOVA(resultado){
+    const r = resultado;
+    let rows = `<tr><td>Regressão / Modelo</td><td>${r.SQ_Model.toFixed(5)}</td><td>${r.GL_Model}</td><td>${r.MQ_Model.toFixed(5)}</td></tr>`;
+    rows += `<tr><td>Resíduos Total</td><td>${r.SQ_Residuo.toFixed(5)}</td><td>${r.GL_Residuo}</td><td>${isFinite(r.MQ_Residuo)?r.MQ_Residuo.toFixed(5):'-'}</td></tr>`;
+    if(r.GL_FaltaAjuste>0){
+        rows += `<tr><td>&nbsp;&nbsp;- Falta de Ajuste</td><td>${r.SQ_FaltaAjuste.toFixed(5)}</td><td>${r.GL_FaltaAjuste}</td><td>${r.MQ_FaltaAjuste.toFixed(5)}</td></tr>`;
+        rows += `<tr><td>&nbsp;&nbsp;- Erro Puro</td><td>${r.SQ_ErroPuro.toFixed(5)}</td><td>${r.GL_ErroPuro}</td><td>${r.MQ_ErroPuro.toFixed(5)}</td></tr>`;
+    } else {
+        rows += `<tr><td>&nbsp;&nbsp;- Erro Puro</td><td>${r.SQ_ErroPuro.toFixed(5)}</td><td>${r.GL_ErroPuro}</td><td>${isFinite(r.MQ_ErroPuro)?r.MQ_ErroPuro.toFixed(5):'-'}</td></tr>`;
+    }
+    rows += `<tr><th>Total</th><th>${r.SQ_Total.toFixed(5)}</th><th>${r.GL_Total}</th><th>-</th></tr>`;
+    document.getElementById('anova-content').innerHTML = `<table class="table table-bordered table-sm"><thead class="table-light"><tr><th>Fonte</th><th>SQ</th><th>GL</th><th>MQ</th></tr></thead><tbody>${rows}</tbody></table><div id="conclusao-container" class="mt-2"></div>`;
+
+    let conc = `<div class="alert alert-info py-2 mb-0">`;
+    conc += `<div>• <strong>F Regressão</strong> = ${r.F_Reg.toFixed(2)} ${r.F_Reg > r.FCrit_Reg ? '>' : '<='} F_tab(${r.GL_Model}, ${r.GL_Residuo}) = ${r.FCrit_Reg.toFixed(2)} → ${r.F_Reg > r.FCrit_Reg ? '<span class="text-success fw-bold">Regressão significativa</span>' : '<span class="text-danger fw-bold">Não significativa</span>'}</div>`;
+    if(r.GL_FaltaAjuste>0){
+        conc += `<div>• <strong>F Falta de Ajuste</strong> = ${r.F_FA.toFixed(2)} ${r.F_FA >= r.FCrit_FA ? '>=' : '<'} F_tab(${r.GL_FaltaAjuste}, ${r.GL_ErroPuro}) = ${r.FCrit_FA.toFixed(2)} → ${r.F_FA >= r.FCrit_FA ? '<span class="text-danger fw-bold">Com falta de ajuste</span>' : '<span class="text-success fw-bold">Sem falta de ajuste</span>'}</div>`;
+    } else {
+        conc += `<div class="text-muted">• Teste de falta de ajuste não aplicável aqui (GL Falta de Ajuste = 0 — modelo saturado em relação ao método de erro escolhido).</div>`;
+    }
+    conc += `<div class="mt-1">• <strong>R²</strong> = <span class="fw-bold">${r.R2.toFixed(8)}</span></div></div>`;
+    document.getElementById('conclusao-container').innerHTML = conc;
+}
+
+function renderPooled(resultado, isFatorialModel){
+    const metodo = estado.metodoErro;
+    const X_reais = estado.matrizX, Y_raw = estado.matrizY;
+    const nEnsaios = X_reais.length;
+    const titulo = document.getElementById('titulo-detalhe-erro');
+    const tabela = document.getElementById('tabela-pooled-si');
+    let thead, tbody = '';
+    if(metodo === 'centro'){
+        titulo.innerText = '1. Réplicas do ponto central usadas na estimativa do erro';
+        thead = '<thead class="table-light"><tr><th>i</th><th>Réplica do Ponto Central</th><th>Y</th></tr></thead>';
+        const idxCentro = indicesPontoCentral(X_reais);
+        if(resultado.nPontosCentro < 2){
+            tbody = `<tr><td colspan="3" class="text-muted">Réplicas insuficientes no ponto central (mín. 2) — gere o planejamento novamente com mais réplicas.</td></tr>`;
+        } else {
+            idxCentro.forEach((i,j)=>{
+                tbody += `<tr><td>${i+1}</td><td>Réplica #${j+1}</td><td>${Y_raw[i][0]}</td></tr>`;
+            });
+        }
+        document.getElementById('txt-sp2').innerText = 'Variância entre as réplicas do ponto central (medida única por ensaio, uma linha por réplica).';
+    } else {
+        titulo.innerText = '1. Observações usadas na estimativa do erro (duplicata em todos os ensaios)';
+        thead = '<thead class="table-light"><tr><th>i</th><th>Níveis / Ponto</th><th>Y1</th><th>Y2</th><th>Média</th><th>s²</th></tr></thead>';
+        for(let i=0;i<nEnsaios;i++){
+            const media = (Y_raw[i][0]+Y_raw[i][1])/2;
+            const s2 = Math.pow(Y_raw[i][0]-media,2)+Math.pow(Y_raw[i][1]-media,2);
+            let niveis = X_reais[i].map((v,c)=> `${estado.nomesX[c]}(${v.toFixed(2)})`).join(' ');
+            tbody += `<tr><td>${i+1}</td><td>${niveis}</td><td>${Y_raw[i][0]}</td><td>${Y_raw[i][1]}</td><td>${media.toFixed(3)}</td><td>${s2.toFixed(3)}</td></tr>`;
+        }
+        document.getElementById('txt-sp2').innerText = 'Variância pooled (s²p) de todas as duplicatas de todos os ensaios.';
+    }
+    tabela.innerHTML = thead + `<tbody id="tbody-pooled-si">${tbody}</tbody>`;
+    document.getElementById('val-sp2').innerText = isFinite(resultado.MQ_ErroPuro) ? resultado.MQ_ErroPuro.toFixed(5) : '-';
+    document.getElementById('val-gl').innerText = resultado.GL_ErroPuro;
+
+    const wrapV = document.getElementById('wrap-vefeito');
+    if(isFatorialModel && resultado.efeitos){
+        wrapV.style.display='';
+        document.getElementById('val-vefeito').innerText = Math.pow(resultado.efeitos.S_Efeito,2).toFixed(5);
+        document.getElementById('val-sefeito').innerText = 's(Efeito) = ' + resultado.efeitos.S_Efeito.toFixed(5);
+        document.getElementById('val-tcrit').innerText = resultado.efeitos.tCrit.toFixed(3);
+    } else {
+        wrapV.style.display='none';
+        document.getElementById('val-tcrit').innerText = tCritico(resultado.GL_ErroPuro).toFixed(3);
+    }
+}
+
+function renderEfeitos(resultado){
+    const k = estado.k, X_reais = estado.matrizX, Y_raw = estado.matrizY, nomesX = estado.nomesX;
+    const nEnsaios = X_reais.length;
+    const Y_medio = (estado.metodoErro === 'centro') ? Y_raw.map(([a])=>a) : Y_raw.map(([a,b])=>(a+b)/2);
+    const S_Efeito = resultado.efeitos.S_Efeito, margemErro = resultado.efeitos.margemErro;
+
+    function calcEfeito(cols){
+        let somaPos=0, somaNeg=0, countPos=0, countNeg=0;
+        for(let i=0;i<nEnsaios;i++){
+            let prod=1; cols.forEach(c=>prod*=X_reais[i][c]);
+            if(Math.abs(prod-1)<1e-6){ somaPos+=Y_medio[i]; countPos++; }
+            else if(Math.abs(prod+1)<1e-6){ somaNeg+=Y_medio[i]; countNeg++; }
+        }
+        if(countPos===0||countNeg===0) return null;
+        return (somaPos/countPos)-(somaNeg/countNeg);
+    }
+
+    let entradas = [];
+    for(let c=0;c<k;c++) entradas.push({cols:[c], nome:nomesX[c]});
+    for(let c1=0;c1<k-1;c1++) for(let c2=c1+1;c2<k;c2++) entradas.push({cols:[c1,c2], nome:`${nomesX[c1]}×${nomesX[c2]}`});
+    if(k>=3) for(let c1=0;c1<k-2;c1++) for(let c2=c1+1;c2<k-1;c2++) for(let c3=c2+1;c3<k;c3++) entradas.push({cols:[c1,c2,c3], nome:`${nomesX[c1]}×${nomesX[c2]}×${nomesX[c3]}`});
+
+    const definingWords = (estado.n>0 && estado.meta && estado.meta.definingWords) ? estado.meta.definingWords : [];
+
+    let linhas = entradas.map(e=>{
+        const valor = calcEfeito(e.cols);
+        let bits=0; e.cols.forEach(c=>bits|=(1<<c));
+        let aliasStr = '-';
+        if(definingWords.length){
+            const aliases = definingWords.map(w=>bits^w).filter(a=>a!==0);
+            if(aliases.length) aliasStr = juntarPalavrasLimitado(aliases, k, nomesX, 8).replace(/·/g,'×');
+        }
+        return {...e, valor, aliasStr};
+    }).filter(l=>l.valor!==null);
+
+    // Para o gráfico de Pareto: quando há confundimento (fatorial fracionário), efeitos mutuamente
+    // confundidos têm exatamente o mesmo valor de contraste (calculado sobre a mesma partição +/-
+    // dos ensaios), então exibir cada um como uma barra separada é redundante e confunde a leitura.
+    // Mantemos apenas um representante por grupo de confundimento: como "linhas" ainda está na ordem
+    // de construção (efeitos principais -> interações de 2 fatores -> interações de 3 fatores), o
+    // primeiro membro de cada grupo encontrado nessa ordem é sempre o de MENOR ordem (princípio de
+    // hierarquia: atribui-se o efeito ao termo mais simples/parcimonioso). A tabela de Efeitos
+    // completa (coluna "Confundido com") e a aba Confundimento continuam mostrando TODOS os efeitos
+    // e a relação de confundimento completa, sem nenhuma alteração.
+    let linhasPareto = linhas;
+    if(definingWords.length){
+        const cobertos = new Set();
+        linhasPareto = [];
+        for(const l of linhas){
+            let bits=0; l.cols.forEach(c=>bits|=(1<<c));
+            if(cobertos.has(bits)) continue;
+            linhasPareto.push(l);
+            cobertos.add(bits);
+            definingWords.forEach(w=> cobertos.add(bits^w));
+        }
+    }
+
+    linhas.sort((a,b)=>Math.abs(b.valor)-Math.abs(a.valor));
+
+    let html='';
+    linhas.forEach(l=>{
+        const sig = Math.abs(l.valor) > margemErro ? `<span class="sig-ok">Significativo</span>` : `<span class="sig-no">Não Significativo</span>`;
+        const icInf = l.valor - margemErro, icSup = l.valor + margemErro;
+        html += `<tr><td><strong>${l.nome}</strong></td><td>${l.valor.toFixed(4)}</td><td>${S_Efeito.toFixed(4)}</td><td>[${icInf.toFixed(2)}, ${icSup.toFixed(2)}]</td><td>${sig}</td><td class="alias-word">${l.aliasStr}</td></tr>`;
+    });
+    document.getElementById('tbody-efeitos').innerHTML = html;
+    document.getElementById('conclusao-efeitos').innerHTML = `<small><strong>Margem de Erro (t × s(efeito)):</strong> ${margemErro.toFixed(3)}<br>IC = Efeito ± ${margemErro.toFixed(3)}</small>`;
+
+    let efeitosObj = {}; linhasPareto.forEach(l=> efeitosObj[l.nome] = {valor:l.valor, critico: margemErro});
+    currentEfeitos = efeitosObj;
+    currentNomesEfeitos = linhasPareto.map(l=>l.nome);
+    currentMargemErro = margemErro;
+    gerarGraficoPareto(efeitosObj, currentNomesEfeitos, margemErro, currentLegendaX);
+}
+
+function renderConfundimento(){
+    const k = estado.k, nomesX = estado.nomesX;
+    const m = estado.meta;
+    const definingWords = m.definingWords || [];
+    let html = `<div class="info-planejamento mb-3">`;
+    html += `<b>Resolução:</b> ${resolRomano(m.resolution)}<br>`;
+    html += `<b>Relação definidora:</b> I = ${juntarPalavrasLimitado(definingWords, k, nomesX)}<br>`;
+    html += `<b>Geradores:</b> ${m.chosenWords.map((w,i)=>`${nomesX[m.p+i]} = ${nomeBitsComNomes(w & ~(1<<(m.p+i)), k, nomesX)}`).join(', ')}`;
+    html += `</div>`;
+    html += `<table class="table table-bordered table-sm"><thead class="table-light"><tr><th>Efeito</th><th>Confundido com</th></tr></thead><tbody>`;
+    for(let c=0;c<k;c++){
+        let bits=1<<c;
+        const aliases = definingWords.map(w=>bits^w).filter(a=>a!==0);
+        html += `<tr><td><strong>${nomesX[c]}</strong></td><td class="alias-word">${juntarPalavrasLimitado(aliases,k,nomesX,8).replace(/·/g,'×')}</td></tr>`;
+    }
+    for(let c1=0;c1<k-1;c1++) for(let c2=c1+1;c2<k;c2++){
+        let bits=(1<<c1)|(1<<c2);
+        const aliases = definingWords.map(w=>bits^w).filter(a=>a!==0);
+        html += `<tr><td><strong>${nomesX[c1]}×${nomesX[c2]}</strong></td><td class="alias-word">${juntarPalavrasLimitado(aliases,k,nomesX,8).replace(/·/g,'×')}</td></tr>`;
+    }
+    html += `</tbody></table>`;
+    document.getElementById('confund-content').innerHTML = html;
+}
+
+// Plotly guarda estado interno (referências às propriedades _fullData/_fullLayout) diretamente
+// no elemento DOM do gráfico. Se o container é reaproveitado entre gerações (como o pareto-content,
+// que nunca é recriado) e alguém limpa seu innerHTML manualmente por fora do Plotly, esse estado
+// interno fica "órfão" — apontando para nós que não existem mais — e a PRÓXIMA chamada a
+// Plotly.react() nesse mesmo elemento não redesenha corretamente (fica em branco), mesmo com a aba
+// visível. Por isso, sempre que for preciso limpar o gráfico de Pareto entre uma geração e outra,
+// usamos Plotly.purge() (que desfaz esse estado interno corretamente) em vez de innerHTML=''.
+function limparGraficoPareto(){
+    const el = document.getElementById('pareto-content');
+    if(!el) return;
+    if(window.Plotly && typeof Plotly.purge === 'function'){
+        try{ Plotly.purge(el); }catch(e){ /* ainda não havia gráfico desenhado - sem problema */ }
+    }
+    el.innerHTML = '';
+}
+
+function atualizarLegendaX() {
+    let legenda = document.getElementById('legendaX').value || 'Efeito';
+    currentLegendaX = legenda;
+    if (Object.keys(currentEfeitos).length > 0) {
+        gerarGraficoPareto(currentEfeitos, currentNomesEfeitos, currentMargemErro, legenda);
+    }
+}
+
+// ============================================================================
+// 8. GRÁFICO DE PARETO
+// ============================================================================
+function gerarGraficoPareto(efeitos, nomes, valorCritico, legendaX) {
+    let sorted = nomes.map(nome => ({
+        nome,
+        valor: efeitos[nome].valor,
+        abs: Math.abs(efeitos[nome].valor),
+        critico: efeitos[nome].critico
+    })).sort((a, b) => b.abs - a.abs);
+
+    let nomesOrd = sorted.map(d => d.nome);
+    let valoresOrd = sorted.map(d => d.abs);
+    let sinais = sorted.map(d => d.valor < 0 ? `-${d.abs.toFixed(4)}` : d.abs.toFixed(4));
+
+    let alturaPorBarra = 40;
+    let alturaPlot = Math.max(300, nomesOrd.length * alturaPorBarra + 110);
+    let containerPareto = document.getElementById('pareto-content');
+    containerPareto.style.height = alturaPlot + 'px';
+
+    let trace = {
+        type: 'bar',
+        x: valoresOrd,
+        y: nomesOrd,
+        orientation: 'h',
+        marker: { color: '#808080', line: { color: '#808080', width: 0.3 } },
+        text: sinais,
+        textposition: 'outside',
+        textfont: { size: 10, color: '#000000' },
+        hovertemplate: '%{y}: %{x:.4f}<extra></extra>',
+        width: 0.62
+    };
+
+    let shape = { type: 'line', x0: valorCritico, y0: -0.5, x1: valorCritico, y1: nomesOrd.length - 0.5, line: { color: '#000000', width: 1.5, dash: 'dash' } };
+
+    let layout = {
+        title: { text: 'Gráfico de Pareto dos Efeitos', font: { size: 16, color: '#000000' } },
+        xaxis: {
+            title: legendaX || 'Efeito', tickformat: '.4f', gridcolor: '#ffffff', color: '#000000',
+            font: { size: 12, color: '#000000' }, tickfont: { size: 11, color: '#000000' },
+            showgrid: false, showline: true, linecolor: '#000000', linewidth: 1, zeroline: false,
+            range: [0, Math.max(Math.max(...valoresOrd), valorCritico) * 1.3]
+        },
+        yaxis: {
+            title: '', automargin: true, tickfont: { size: 11, color: '#000000' }, showgrid: false, showline: true,
+            linecolor: '#000000', linewidth: 1, ticks: 'outside', ticklen: 6, tickwidth: 1,
+            categoryarray: nomesOrd.slice().reverse(), categoryorder: 'array'
+        },
+        shapes: [shape],
+        margin: { l: 180, r: 180, b: 50, t: 50 },
+        height: alturaPlot,
+        width: '100%',
+        paper_bgcolor: 'white',
+        plot_bgcolor: 'white',
+        font: { size: 11, color: '#000000' }
+    };
+
+    Plotly.react('pareto-content', [trace], layout, { responsive: true });
+}
+
+// ============================================================================
+// 8b. GRÁFICO NORMAL DOS EFEITOS (avaliação gráfica de significância — método de Daniel)
+// ============================================================================
+// Além do teste numérico (ANOVA / margem de erro, que exige réplicas ou pontos centrais), o
+// gráfico normal de probabilidade dos efeitos permite avaliar a significância visualmente — e é a
+// ÚNICA forma de fazer essa avaliação quando o planejamento é saturado (sem nenhum grau de
+// liberdade sobrando para estimar o erro puro, ex.: fatorial completo sem réplicas). Efeitos
+// puramente aleatórios (ruído) tendem a cair sobre uma reta; efeitos realmente ativos se afastam
+// dela. Usa a mesma lista de efeitos (já sem duplicatas por confundimento) do gráfico de Pareto.
+let currentDadosGraficoNormal = [];
+let currentLinhaGraficoNormal = null;
+
+// Ordena os efeitos e calcula, para cada um, a região de probabilidade cumulativa, o ponto central
+// dessa região e o escore Z correspondente — reproduzindo a tabela clássica do método (Ordem,
+// Efeito, Região de probabilidade cumulativa, Ponto central, Z).
+function calcularDadosGraficoNormal(efeitosObj, nomes){
+    const n = nomes.length;
+    // "numero" é a posição do efeito na ordem natural de construção (principais -> 2 fatores -> 3
+    // fatores — a mesma ordem de currentNomesEfeitos/aba Pareto), usada só como um identificador
+    // curto e estável para os rótulos dos gráficos (ex.: "Massa × Metanol (6)"), no mesmo estilo do
+    // material de referência.
+    const numeroPorNome = {}; nomes.forEach((nome,i) => numeroPorNome[nome]=i+1);
+    const ordenado = nomes.map(nome => ({ nome, valor: efeitosObj[nome].valor, numero: numeroPorNome[nome] })).sort((a,b)=> a.valor-b.valor);
+    return ordenado.map((item, idx) => {
+        const ordem = idx+1;
+        const regiaoIni = (ordem-1)*100/n, regiaoFim = ordem*100/n;
+        const pontoCentral = (ordem-0.5)*100/n;
+        const z = invNorm(pontoCentral/100);
+        return { ordem, nome:item.nome, numero:item.numero, valor:item.valor, regiaoIni, regiaoFim, pontoCentral, z };
+    });
+}
+
+// Ajusta uma reta (Efeito = a + b·Z) por mínimos quadrados usando a METADE dos efeitos de MENOR
+// magnitude absoluta (arredondando para cima) — pelo princípio da esparsidade dos efeitos, presume-se
+// que esses sejam ruído, e só eles entram no ajuste. Reproduz o método clássico de Daniel exatamente
+// como no material de referência ("reta ajustada aos 8 menores efeitos", para um caso de 15 efeitos).
+// Diferente de usar uma faixa de probabilidade central, isso não deixa efeitos grandes contaminarem o
+// próprio ajuste da reta só porque caíram numa posição central do ranking.
+function ajustarRetaGraficoNormal(dados){
+    const nRuido = Math.max(2, Math.ceil(dados.length/2));
+    const ptsRuido = dados.slice().sort((p,q)=>Math.abs(p.valor)-Math.abs(q.valor)).slice(0, nRuido);
+    const mediaZ = ptsRuido.reduce((s,d)=>s+d.z,0)/nRuido;
+    const mediaY = ptsRuido.reduce((s,d)=>s+d.valor,0)/nRuido;
+    let num=0, den=0;
+    ptsRuido.forEach(d=>{ num += (d.z-mediaZ)*(d.valor-mediaY); den += (d.z-mediaZ)*(d.z-mediaZ); });
+    const b = den>1e-12 ? num/den : 0;
+    const a = mediaY - b*mediaZ;
+    const residuos = ptsRuido.map(d => d.valor - (a+b*d.z));
+    const rms = Math.sqrt(residuos.reduce((s,r)=>s+r*r,0)/Math.max(1,nRuido));
+    return { a, b, rms, nRuido };
+}
+
+// Decide quais pontos recebem destaque visual (cor + rótulo) no gráfico: reaproveita a margem de
+// erro da ANOVA/Efeitos quando ela existe (mesmo critério já usado nas abas Efeitos/Pareto — não
+// introduz nenhum cálculo estatístico novo); quando não existe (planejamento saturado, sem
+// réplicas — o caso clássico em que este gráfico é indispensável), usa o desvio em relação à reta
+// ajustada aos efeitos de menor magnitude como critério, deixando claro que é uma leitura gráfica,
+// não um teste de hipótese formal. "residuo" (observado - previsto pela reta) é guardado sempre,
+// mesmo quando o critério é o da ANOVA, só para poder ilustrar visualmente o desvio no gráfico.
+function classificarDestaqueGraficoNormal(dados, linha, margemErro){
+    const temMargem = isFinite(margemErro) && margemErro > 0;
+    return dados.map(d => {
+        const residuo = d.valor - (linha.a + linha.b*d.z);
+        const foraDaReta = linha.rms > 1e-9 && Math.abs(residuo) > 2*linha.rms;
+        const destaque = temMargem ? Math.abs(d.valor) > margemErro : foraDaReta;
+        return { ...d, destaque, residuo, criterio: temMargem ? 'anova' : 'visual' };
+    });
+}
+
+function limparGraficoNormal(){
+    ['normal-prob-content','normal-z-content'].forEach(id=>{
+        const el = document.getElementById(id);
+        if(!el) return;
+        if(window.Plotly && typeof Plotly.purge === 'function'){ try{ Plotly.purge(el); }catch(e){ /* sem gráfico ainda - sem problema */ } }
+        el.innerHTML = '';
+    });
+    const tbody = document.getElementById('tbody-normal'); if(tbody) tbody.innerHTML = '';
+    const nota = document.getElementById('nota-grafico-normal'); if(nota) nota.innerHTML = '';
+    currentDadosGraficoNormal = [];
+    currentLinhaGraficoNormal = null;
+}
+
+function renderGraficoNormal(resultado){
+    if(!currentNomesEfeitos.length){ limparGraficoNormal(); return; }
+    const dados = calcularDadosGraficoNormal(currentEfeitos, currentNomesEfeitos);
+    const linha = ajustarRetaGraficoNormal(dados);
+    const dadosClassificados = classificarDestaqueGraficoNormal(dados, linha, currentMargemErro);
+    currentDadosGraficoNormal = dadosClassificados;
+    currentLinhaGraficoNormal = linha;
+
+    let html='';
+    dadosClassificados.forEach(d=>{
+        const rotuloAvaliacao = d.criterio==='anova'
+            ? (d.destaque ? '<span class="sig-ok">Significativo</span>' : '<span class="sig-no">Não Significativo</span>')
+            : (d.destaque ? '<span class="sig-ok">Fora da reta</span>' : '<span class="sig-no">Sobre a reta (ruído)</span>');
+        html += `<tr${d.destaque?' class="table-warning"':''}><td>${d.ordem}</td><td><strong>${escapeHtml(d.nome)} (${d.numero})</strong></td><td>${d.valor.toFixed(4)}</td><td>${d.regiaoIni.toFixed(2)} – ${d.regiaoFim.toFixed(2)}</td><td>${d.pontoCentral.toFixed(2)}</td><td>${d.z.toFixed(4)}</td><td>${rotuloAvaliacao}</td></tr>`;
+    });
+    document.getElementById('tbody-normal').innerHTML = html;
+
+    const temMargem = isFinite(currentMargemErro) && currentMargemErro > 0;
+    let notaHtml = temMargem
+        ? `Pontos destacados em vermelho: efeitos com |Efeito| maior que a margem de erro da ANOVA (±${currentMargemErro.toFixed(3)}) — mesmo critério das abas "Efeitos" e "Pareto". A faixa cinza nos gráficos abaixo marca essa margem no eixo do Efeito: quem cai fora dela é significativo, <strong>mesmo que pareça estar perto da reta/curva</strong> — a reta é só uma referência visual do padrão esperado para ruído, não o critério usado para decidir a cor do ponto.`
+        : `Este planejamento não tem réplicas/pontos centrais suficientes para estimar o erro puro (GL do erro = 0), então a ANOVA não pode testar a significância dos efeitos numericamente. A reta de referência (ruído) é ajustada só com a metade dos efeitos de menor magnitude absoluta (${linha.nRuido} de ${dadosClassificados.length}) — o critério gráfico clássico (método de Daniel), pelo princípio da esparsidade dos efeitos. Os pontos destacados em vermelho são os que mais se afastam dessa reta.`;
+    if(!temMargem){
+        const maisDesviado = dadosClassificados.filter(d=>d.destaque).sort((a,b)=>Math.abs(b.residuo)-Math.abs(a.residuo))[0];
+        if(maisDesviado){
+            const previsto = linha.a + linha.b*maisDesviado.z;
+            notaHtml += ` Exemplo: para "${escapeHtml(maisDesviado.nome)} (${maisDesviado.numero})", nessa posição a reta prevê ${previsto.toFixed(3)}; o efeito observado é ${maisDesviado.valor.toFixed(3)} (desvio = ${Math.abs(maisDesviado.residuo).toFixed(3)}).`;
+        }
+    }
+    document.getElementById('nota-grafico-normal').innerHTML = notaHtml;
+
+    plotarGraficoNormal(dadosClassificados, linha);
+}
+
+// Desenha os dois gráficos (probabilidade cumulativa % e Z) com a mesma reta de referência, legenda
+// "ruído"/"significativo", rótulos "Nome (nº)" apenas nos pontos destacados (para não poluir quando
+// há muitos efeitos) e hover com a informação completa em todos os pontos.
+// Fonte/estilo do rótulo no mesmo espírito do material de referência: texto simples (sem caixa de
+// fundo), escrito na mesma linha do ponto, logo à direita do marcador — não acima/abaixo dele.
+const FONTE_ROTULO_GRAFICO_NORMAL = "Calibri, 'Segoe UI', Arial, sans-serif";
+
+// Nomes de interações muito longos (ex.: uma combinação de 2-3 variáveis com nomes extensos) ainda
+// podem precisar quebrar em "×" para não ultrapassar a área do gráfico — mas só nesse caso extremo;
+// o normal (como no material de referência) é uma única linha ao lado do ponto.
+function quebrarRotuloLongo(nome){
+    return nome.length > 32 ? nome.split('×').join('×<br>') : nome;
+}
+
+// Monta anotações de texto (em vez de usar o modo "text" do próprio traço de pontos) para os efeitos
+// destacados, permitindo posicionamento em pixels independente da escala dos eixos. Cada rótulo
+// nasce à direita do seu marcador, centralizado na mesma altura — igual ao material de referência;
+// resolverColisoesRotulos (chamada depois do desenho) afasta qualquer par que ainda se sobreponha,
+// medindo as caixas de texto realmente renderizadas. Quando o critério é o gráfico (sem apoio da
+// ANOVA), também desenha uma seta "desvio = X.XX" no ponto mais afastado da reta, no mesmo estilo do
+// material de referência (ex.: "nessa posição a reta prevê 0,25; o efeito observado é 0,63").
+function construirAnotacoesGraficoNormal(dados, yKey, linha, incluirDesvio){
+    const destacados = dados.filter(d=>d.destaque);
+    const anotacoes = destacados.map(d => ({
+        x: d.valor, y: d[yKey], text: `${quebrarRotuloLongo(d.nome)} (${d.numero})`, showarrow:false,
+        font: { size: 12.5, color:'#2b2b2b', family: FONTE_ROTULO_GRAFICO_NORMAL },
+        align:'left', xanchor:'left', yanchor:'middle',
+        xshift: 13, yshift: 0
+    }));
+
+    if(incluirDesvio && destacados.length){
+        const pontoDesvio = destacados.slice().sort((a,b)=>Math.abs(b.residuo)-Math.abs(a.residuo))[0];
+        const previsto = linha.a + linha.b*pontoDesvio.z;
+        const y = pontoDesvio[yKey];
+        anotacoes.push({
+            x: pontoDesvio.valor, y, ax: previsto, ay: y, axref:'x', ayref:'y',
+            showarrow:true, arrowhead:2, arrowsize:1, arrowwidth:1.3, arrowcolor:'#6c757d', text:''
+        });
+        anotacoes.push({
+            x: (previsto+pontoDesvio.valor)/2, y, showarrow:false,
+            text: `desvio = ${Math.abs(pontoDesvio.residuo).toFixed(2)}`,
+            font:{ size:12, color:'#6c757d', family: FONTE_ROTULO_GRAFICO_NORMAL },
+            yshift: 13, bgcolor:'rgba(255,255,255,0.85)'
+        });
+    }
+    return anotacoes;
+}
+
+// Os deslocamentos fixos acima dão só um "chute" inicial razoável — com nomes de efeito de
+// comprimento muito variável (alguns quebram em 2 linhas, outros não), um passo fixo de pixels não
+// garante espaço suficiente entre rótulos vizinhos. Esta função mede as caixas REAIS dos rótulos já
+// desenhados (getBoundingClientRect, depois do Plotly renderizar) e empurra iterativamente qualquer
+// par que ainda se sobreponha — na direção (horizontal ou vertical) em que menos pixels resolvem a
+// colisão — até não sobrar nenhuma sobreposição ou esgotar o nº de tentativas. É um pós-processamento
+// baseado no que foi realmente desenhado, não numa estimativa prévia de tamanho de texto.
+async function resolverColisoesRotulos(divId, maxIter){
+    const div = document.getElementById(divId);
+    if(!div || !div.layout || !Array.isArray(div.layout.annotations) || div.layout.annotations.length < 2) return;
+    for(let iter=0; iter<(maxIter||8); iter++){
+        const anns = div.layout.annotations;
+        const elems = div.querySelectorAll('.annotation');
+        if(elems.length !== anns.length) return; // não bate 1-para-1: aborta por segurança, sem mexer
+        const boxes = [];
+        elems.forEach((el,i) => {
+            const txt = el.querySelector('text');
+            if(!txt) return;
+            const r = txt.getBoundingClientRect();
+            if(r.width>0 && r.height>0) boxes.push({ i, x:r.x, y:r.y, w:r.width, h:r.height });
+        });
+        let houveColisao = false;
+        for(let a=0; a<boxes.length; a++){
+            for(let b=a+1; b<boxes.length; b++){
+                const A=boxes[a], B=boxes[b];
+                const ix = Math.min(A.x+A.w,B.x+B.w) - Math.max(A.x,B.x);
+                const iy = Math.min(A.y+A.h,B.y+B.h) - Math.max(A.y,B.y);
+                if(ix>2 && iy>2){
+                    houveColisao = true;
+                    if(ix < iy){
+                        const empurrao = ix/2+5;
+                        if(A.x <= B.x){ anns[A.i].xshift=(anns[A.i].xshift||0)-empurrao; anns[B.i].xshift=(anns[B.i].xshift||0)+empurrao; }
+                        else { anns[B.i].xshift=(anns[B.i].xshift||0)-empurrao; anns[A.i].xshift=(anns[A.i].xshift||0)+empurrao; }
+                    } else {
+                        const empurrao = iy/2+5;
+                        // tela: y menor = mais acima. yshift do Plotly: positivo = empurra pra cima.
+                        if(A.y <= B.y){ anns[A.i].yshift=(anns[A.i].yshift||0)+empurrao; anns[B.i].yshift=(anns[B.i].yshift||0)-empurrao; }
+                        else { anns[B.i].yshift=(anns[B.i].yshift||0)+empurrao; anns[A.i].yshift=(anns[A.i].yshift||0)-empurrao; }
+                    }
+                }
+            }
+        }
+        if(!houveColisao) break;
+        await Plotly.relayout(div, { annotations: anns });
+    }
+}
+
+async function plotarGraficoNormal(dados, linha){
+    if(!dados.length) return;
+    const xMin = Math.min(...dados.map(d=>d.valor)), xMax = Math.max(...dados.map(d=>d.valor));
+    const xFolga = Math.max(1e-6, (xMax-xMin)*0.18) || 1;
+    const xRange = [xMin-xFolga, xMax+xFolga];
+
+    const zValores = dados.map(d=>d.z);
+    const zMin = Math.min(...zValores), zMax = Math.max(...zValores);
+    const zFolga = Math.max(1e-6, (zMax-zMin)*0.18) || 0.5;
+    const zRange = [zMin-zFolga, zMax+zFolga];
+
+    // A reta/curva de referência é sempre parametrizada pelo Z (não pelo Efeito): assim, mesmo que a
+    // inclinação ajustada (linha.b) seja muito pequena ou instável, a linha nunca "explode" para fora
+    // da janela real dos dados — ela sempre varre exatamente a faixa de Z dos efeitos (com folga), e a
+    // faixa de X correspondente sai diretamente de a + b·z. (Antes a linha era varrida ao longo do
+    // Efeito e invertida para Z — Z = (x-a)/b —, o que podia gerar valores de Z gigantescos quando b
+    // era pequeno, forçando o eixo a uma escala errada e "sumindo" com os pontos reais.)
+    const N_GRADE = 200;
+    const zFino = Array.from({length:N_GRADE}, (_,i) => zRange[0] + i*(zRange[1]-zRange[0])/(N_GRADE-1));
+    const xDaLinha = zFino.map(z => linha.a + linha.b*z);
+    const probFino = zFino.map(z => normCDF(z)*100);
+
+    const temMargem = dados[0].criterio === 'anova';
+    const nomeRuido = temMargem ? 'Não Significativo' : 'Sobre a reta (ruído)';
+    const nomeSignif = temMargem ? 'Significativo' : 'Fora da reta (significativo)';
+
+    // Quando o critério é a margem de erro da ANOVA, a decisão de significância depende SÓ do valor
+    // do Efeito (eixo X) — |Efeito| > margem — e não tem relação com a distância até a reta/curva
+    // (que aqui é só uma referência visual do padrão de ruído, não o critério de decisão). Para deixar
+    // isso visualmente explícito — sem precisar abrir a aba Efeitos —, desenha uma faixa cinza vertical
+    // em -margem..+margem só quando essa margem existe de verdade (réplicas/ANOVA disponível); sem
+    // réplicas (critério gráfico) não há faixa, porque aí a reta É o critério.
+    const faixaShapes = (temMargem && currentMargemErro>0) ? [{
+        type:'rect', xref:'x', yref:'paper', x0:-currentMargemErro, x1:currentMargemErro, y0:0, y1:1,
+        fillcolor:'rgba(120,120,120,0.12)', line:{width:0}, layer:'below'
+    }] : [];
+
+    // Os rótulos em si são desenhados via anotações (construirAnotacoesGraficoNormal); os pontos aqui
+    // só carregam marcador + texto de hover + entrada de legenda.
+    function tracoPontos(yKey, destacados, nomeLegenda){
+        const pts = dados.filter(d=>d.destaque===destacados);
+        return {
+            type:'scatter', mode: 'markers',
+            x: pts.map(d=>d.valor),
+            y: pts.map(d=>d[yKey]),
+            text: pts.map(d=> `${d.nome} (${d.numero})`),
+            marker: { size: 10, color: destacados ? '#e8590c' : '#1971c2', symbol:'circle' },
+            name: nomeLegenda, showlegend:true,
+            hovertemplate: '%{text}<br>Efeito: %{x:.4f}<br>' + (yKey==='pontoCentral' ? 'Probabilidade: %{y:.2f}%' : 'Z: %{y:.3f}') + '<extra></extra>'
+        };
+    }
+    function tracoLinha(xArr, yArr){
+        return { type:'scatter', mode:'lines', x:xArr, y:yArr, line:{color:'#1971c2', width:2.5}, hoverinfo:'skip', showlegend:false };
+    }
+    const layoutBase = (titulo, yTitulo, yRange, anotacoes) => ({
+        title: { text: titulo, font:{size:15, color:'#1971c2', family: FONTE_ROTULO_GRAFICO_NORMAL} },
+        xaxis: { title:'Efeito (contraste)', range:xRange, zeroline:false, showgrid:false, showline:true, linecolor:'#ccc', tickfont:{family:FONTE_ROTULO_GRAFICO_NORMAL}, title_font:{family:FONTE_ROTULO_GRAFICO_NORMAL} },
+        yaxis: { title:yTitulo, range:yRange, zeroline:false, gridcolor:'#eee', showline:true, linecolor:'#ccc', tickfont:{family:FONTE_ROTULO_GRAFICO_NORMAL}, title_font:{family:FONTE_ROTULO_GRAFICO_NORMAL} },
+        margin: { l:60, r:30, t:45, b:50 },
+        paper_bgcolor:'white', plot_bgcolor:'white',
+        font: { size:11, family: FONTE_ROTULO_GRAFICO_NORMAL },
+        legend: { x:1, xanchor:'right', y:0.03, yanchor:'bottom', bgcolor:'rgba(255,255,255,0.85)', bordercolor:'#ccc', borderwidth:1, font:{size:11.5, family:FONTE_ROTULO_GRAFICO_NORMAL} },
+        shapes: faixaShapes,
+        annotations: anotacoes
+    });
+
+    await Promise.all([
+        Plotly.react('normal-prob-content', [
+            tracoLinha(xDaLinha, probFino),
+            tracoPontos('pontoCentral', false, nomeRuido),
+            tracoPontos('pontoCentral', true, nomeSignif)
+        ], layoutBase('Gráfico de probabilidade cumulativa', 'Probabilidade cumulativa (%)', [-2,102],
+            construirAnotacoesGraficoNormal(dados, 'pontoCentral', linha, !temMargem)), {responsive:true}),
+
+        Plotly.react('normal-z-content', [
+            tracoLinha(xDaLinha, zFino),
+            tracoPontos('z', false, nomeRuido),
+            tracoPontos('z', true, nomeSignif)
+        ], layoutBase('Gráfico Z (escores normais)', 'Z', zRange,
+            construirAnotacoesGraficoNormal(dados, 'z', linha, !temMargem)), {responsive:true})
+    ]);
+
+    // Pós-processamento: afasta rótulos que ainda tenham ficado colados/sobrepostos, medindo as
+    // caixas de texto já renderizadas (ver resolverColisoesRotulos) — roda nos dois gráficos em
+    // paralelo, já que são independentes.
+    await Promise.all([
+        resolverColisoesRotulos('normal-prob-content'),
+        resolverColisoesRotulos('normal-z-content')
+    ]);
+}
+
+// ============================================================================
+// 9. SUPERFÍCIES DE RESPOSTA 3D (com alternância colorido / preto-e-branco e eixos real/codificado)
+// ============================================================================
+function alternarCorSuperficies(modo) {
+    modoCorSuperficie = modo;
+    document.getElementById('btn-cor-colorido').classList.toggle('btn-primary', modo === 'colorido');
+    document.getElementById('btn-cor-colorido').classList.toggle('btn-outline-secondary', modo !== 'colorido');
+    document.getElementById('btn-cor-cinza').classList.toggle('btn-primary', modo === 'cinza');
+    document.getElementById('btn-cor-cinza').classList.toggle('btn-outline-secondary', modo !== 'cinza');
+    // O painel de paleta (escolha de cores) só faz sentido no modo "Colorido" — no "Preto e Branco"
+    // a escala de cinza é fixa.
+    exibirFlex('painel-paleta-cor', modo === 'colorido');
+    renderizarSuperficiesComModoAtual();
+}
+
+// Mostra/esconde um elemento usando as classes utilitárias do Bootstrap (d-flex/d-none), que têm
+// !important no CSS do Bootstrap — alternar apenas o style.display inline (como se fazia antes)
+// não tem efeito nesses elementos, porque a classe "d-flex" continua forçando display:flex por
+// cima do style inline. Garante sempre exatamente uma das duas classes presente.
+function exibirFlex(idOuEl, visivel){
+    const el = typeof idOuEl === 'string' ? document.getElementById(idOuEl) : idOuEl;
+    if(!el) return;
+    el.classList.toggle('d-flex', visivel);
+    el.classList.toggle('d-none', !visivel);
+}
+
+// Troca a paleta de cores das superfícies (modo "Colorido"). Presets usam o nome da colorscale
+// nativa do Plotly diretamente; "personalizado" revela os seletores de cor (início/meio/fim) e só
+// aplica quando o usuário clica em "Aplicar" — evita redesenhar a cada cor escolhida no picker.
+function onMudarPaleta(){
+    const valor = document.getElementById('select-paleta').value;
+    if(valor === 'personalizado'){
+        exibirFlex('paleta-custom-controles', true);
+        atualizarPreviewPaletaPersonalizada();
+        return; // aguarda o clique em "Aplicar"
+    }
+    exibirFlex('paleta-custom-controles', false);
+    paletaCorSuperficie = valor;
+    renderizarSuperficiesComModoAtual();
+}
+
+// Atualiza só a barrinha de pré-visualização do gradiente personalizado (CSS), sem redesenhar as
+// superfícies 3D — dá feedback instantâneo enquanto o usuário escolhe as cores no picker.
+function atualizarPreviewPaletaPersonalizada(){
+    const inicio = document.getElementById('cor-custom-inicio').value;
+    const fim = document.getElementById('cor-custom-fim').value;
+    const usarMeio = document.getElementById('chk-cor-meio').checked;
+    const meio = document.getElementById('cor-custom-meio').value;
+    document.getElementById('cor-custom-meio').disabled = !usarMeio;
+    const stops = usarMeio ? `${inicio}, ${meio}, ${fim}` : `${inicio}, ${fim}`;
+    const preview = document.getElementById('preview-cor-custom');
+    if(preview) preview.style.background = `linear-gradient(to right, ${stops})`;
+}
+
+// Aplica o gradiente personalizado (2 ou 3 cores) às superfícies 3D.
+function aplicarPaletaPersonalizada(){
+    corPersonalizadaSuperficie = {
+        inicio: document.getElementById('cor-custom-inicio').value,
+        meio: document.getElementById('cor-custom-meio').value,
+        fim: document.getElementById('cor-custom-fim').value,
+        usarMeio: document.getElementById('chk-cor-meio').checked
+    };
+    paletaCorSuperficie = 'personalizado';
+    renderizarSuperficiesComModoAtual();
+}
+
+// Alterna entre eixos em valores codificados e valores reais nos gráficos de superfície 3D.
+// "real" só fica disponível quando o valor real mínimo/máximo de TODAS as variáveis foi informado
+// (seção "2. Planejamento") e o modelo foi recalculado; nesse caso usa-se o modelo reajustado em
+// valores reais (B_real/X_real) — mesma superfície, só que com coeficientes e eixos em escala física.
+function alternarEixoSuperficies(modo) {
+    if(modo === 'real' && (!ultimosDadosSuperficie || !ultimosDadosSuperficie.temEixoReal)){
+        alert('Para ver os eixos em valores reais, preencha o valor real mínimo e máximo de todas as variáveis na seção "2. Planejamento" e clique em "Calcular" novamente.');
+        return;
+    }
+    modoEixoSuperficie = modo;
+    atualizarBotoesEixoSuperficie();
+    renderizarSuperficiesComModoAtual();
+}
+
+function atualizarBotoesEixoSuperficie(){
+    const btnReal = document.getElementById('btn-eixo-real');
+    const btnCod = document.getElementById('btn-eixo-cod');
+    if(!btnReal || !btnCod) return;
+    const temReal = !!(ultimosDadosSuperficie && ultimosDadosSuperficie.temEixoReal);
+    btnReal.disabled = !temReal;
+    btnReal.title = temReal ? '' : 'Preencha o valor real mínimo/máximo de todas as variáveis (seção 2) e calcule novamente para habilitar';
+    btnReal.classList.toggle('btn-primary', modoEixoSuperficie === 'real');
+    btnReal.classList.toggle('btn-outline-primary', modoEixoSuperficie !== 'real');
+    btnCod.classList.toggle('btn-primary', modoEixoSuperficie === 'codificado');
+    btnCod.classList.toggle('btn-outline-primary', modoEixoSuperficie !== 'codificado');
+}
+
+// Reúne B/X do modo de eixo atualmente selecionado (codificado ou real) e redesenha tanto o
+// painel de intervalos editáveis quanto todas as superfícies 3D.
+function renderizarSuperficiesComModoAtual(){
+    if(!ultimosDadosSuperficie){
+        document.getElementById('painel-intervalos-superficie').innerHTML = '';
+        document.getElementById('surfaces-wrapper').innerHTML = '';
+        return;
+    }
+    const d = ultimosDadosSuperficie;
+    const usaReal = modoEixoSuperficie === 'real' && d.temEixoReal;
+    const B = usaReal ? d.B_real : d.B_cod;
+    const X = usaReal ? d.X_real : d.X_cod;
+    const modo = usaReal ? 'real' : 'codificado';
+    renderPainelIntervalosSuperficie(X, d.nomesX, modo);
+    gerarSuperficies3D(B, d.rotulos, d.k, X, d.nomesX, d.nomeY, d.isFatorialModel, modo);
+}
+
+// ----------------------------------------------------------------------------
+// 9a. Painel de intervalos dos eixos (valor inicial/final de cada variável, editável)
+// ----------------------------------------------------------------------------
+// Intervalo automático (mín/máx observado nos dados) de uma variável, no modo de eixo atual.
+function intervaloAutoVariavel(X, varIndex){
+    const vals = X.map(r => r[varIndex]);
+    let min = Math.min(...vals), max = Math.max(...vals);
+    if(min === max){ min -= 1; max += 1; }
+    return { min, max };
+}
+// Intervalo efetivo (com override manual, se houver) de uma variável, no modo de eixo atual —
+// é este intervalo que define a extensão dos eixos X/Y (e o ponto médio usado para as demais
+// variáveis) em cada gráfico de superfície 3D.
+function intervaloEfetivoVariavel(X, varIndex, modo){
+    const auto = intervaloAutoVariavel(X, varIndex);
+    const ov = overridesEixoSuperficie[modo] && overridesEixoSuperficie[modo][varIndex];
+    if(ov && isFinite(ov.min) && isFinite(ov.max) && ov.max > ov.min) return ov;
+    return auto;
+}
+
+function renderPainelIntervalosSuperficie(X, nomesX, modo){
+    const container = document.getElementById('painel-intervalos-superficie');
+    if(!container) return;
+    if(!X || !X.length){ container.innerHTML = ''; return; }
+    const k = nomesX.length;
+    let linhas = '';
+    for(let i=0;i<k;i++){
+        const {min, max} = intervaloEfetivoVariavel(X, i, modo);
+        linhas += `<div class="col-auto">
+            <div class="p-2 border rounded bg-white" style="min-width:190px;">
+                <div class="fw-bold small mb-1">${escapeHtml(nomesX[i])} <span class="text-muted fw-normal">(${modo === 'real' ? 'real' : 'codificado'})</span></div>
+                <div class="d-flex align-items-center gap-1">
+                    <input type="text" inputmode="decimal" class="form-control form-control-sm" id="intervalo-min-${i}" value="${fmtGridNum(min)}" style="width:80px;">
+                    <span class="small text-muted">até</span>
+                    <input type="text" inputmode="decimal" class="form-control form-control-sm" id="intervalo-max-${i}" value="${fmtGridNum(max)}" style="width:80px;">
+                </div>
+            </div>
+        </div>`;
+    }
+    container.innerHTML = `
+        <div class="legenda-x-container" style="margin:0 0 8px;">
+            <label style="margin-right:4px;">📐 Intervalo dos eixos (valor inicial e final de cada variável no gráfico):</label>
+        </div>
+        <div class="row g-2 align-items-stretch">${linhas}</div>
+        <div class="d-flex gap-2 mt-2">
+            <button type="button" class="btn btn-sm btn-primary fw-bold" onclick="aplicarIntervalosSuperficie()">Atualizar Gráficos</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="resetarIntervalosSuperficie()">↺ Restaurar automático</button>
+        </div>`;
+}
+
+// Lê os campos min/max editados pelo usuário, valida e redesenha as superfícies com o novo
+// intervalo — sem precisar regerar o planejamento nem recalcular o modelo.
+function aplicarIntervalosSuperficie(){
+    if(!ultimosDadosSuperficie) return;
+    const k = ultimosDadosSuperficie.k;
+    const modo = modoEixoSuperficie;
+    if(!overridesEixoSuperficie[modo]) overridesEixoSuperficie[modo] = {};
+    for(let i=0;i<k;i++){
+        const elMin = document.getElementById(`intervalo-min-${i}`), elMax = document.getElementById(`intervalo-max-${i}`);
+        if(!elMin || !elMax) continue;
+        const min = parseNum(elMin.value), max = parseNum(elMax.value);
+        if(!isFinite(min) || !isFinite(max) || max <= min){
+            alert(`Intervalo inválido para "${ultimosDadosSuperficie.nomesX[i]}": o valor final deve ser maior que o inicial.`);
+            return;
+        }
+        overridesEixoSuperficie[modo][i] = { min, max };
+    }
+    renderizarSuperficiesComModoAtual();
+}
+
+// Remove os overrides manuais do modo atual e volta a usar o intervalo automático (mín/máx dos dados).
+function resetarIntervalosSuperficie(){
+    overridesEixoSuperficie[modoEixoSuperficie] = {};
+    renderizarSuperficiesComModoAtual();
+}
+
+function obterEstiloSuperficie() {
+    if (modoCorSuperficie === 'cinza') return { colorscale: 'Greys', contornoCor: 'rgba(0,0,0,0.28)', corTitulo: '#212529' };
+    if (paletaCorSuperficie === 'personalizado') {
+        const c = corPersonalizadaSuperficie;
+        const colorscale = c.usarMeio
+            ? [[0, c.inicio], [0.5, c.meio], [1, c.fim]]
+            : [[0, c.inicio], [1, c.fim]];
+        return { colorscale, contornoCor: 'rgba(13,110,253,0.25)', corTitulo: '#0d6efd' };
+    }
+    return { colorscale: paletaCorSuperficie, contornoCor: 'rgba(13,110,253,0.25)', corTitulo: '#0d6efd' };
+}
+
+function gerarSuperficies3D(B, rotulos, k, X_reais, nomesX, nomeY, isFatorialModel, modo) {
+    const wrapper = document.getElementById('surfaces-wrapper');
+    wrapper.innerHTML = "";
+    if(!X_reais || !X_reais.length) return;
+    if (isFatorialModel && k > 2) { wrapper.innerHTML = `<div class="alert alert-secondary">Gráfico de superfície não se aplica a fatoriais com mais de 2 fatores (modelo sem termos quadráticos).</div>`; return; }
+    let plotIndex = 0;
+    for (let p1 = 1; p1 <= k - 1; p1++) {
+        for (let p2 = p1 + 1; p2 <= k; p2++) {
+            plotIndex++;
+            let divId = `surface-plot-${plotIndex}`;
+            let outer = document.createElement('div'); outer.style.position = 'relative';
+            let btnCopiar = document.createElement('button');
+            btnCopiar.type = 'button';
+            btnCopiar.className = 'btn btn-sm btn-outline-secondary';
+            btnCopiar.style.cssText = 'position:absolute; top:6px; right:6px; z-index:5;';
+            btnCopiar.innerHTML = '📋 Copiar imagem';
+            btnCopiar.onclick = (ev) => copiarGraficoComoImagem(divId, ev.currentTarget);
+            outer.appendChild(btnCopiar);
+            let div = document.createElement('div'); div.className = 'plot-container-custom'; div.id = divId;
+            outer.appendChild(div);
+            wrapper.appendChild(outer);
+            plotarParSuperficie3D(divId, B, rotulos, k, X_reais, p1, p2, nomesX, nomeY, modo);
+        }
+    }
+}
+
+function plotarParSuperficie3D(divId, B, rotulos, k, X_reais, p1, p2, nomesX, nomeY, modo) {
+    modo = modo || modoEixoSuperficie;
+    const int1 = intervaloEfetivoVariavel(X_reais, p1 - 1, modo);
+    const int2 = intervaloEfetivoVariavel(X_reais, p2 - 1, modo);
+    let minX1 = int1.min, maxX1 = int1.max, minX2 = int2.min, maxX2 = int2.max;
+
+    let size = 25, gridX1 = [], gridX2 = [];
+    for (let i = 0; i < size; i++) { gridX1.push(minX1 + i * ((maxX1 - minX1) / (size - 1))); gridX2.push(minX2 + i * ((maxX2 - minX2) / (size - 1))); }
+
+    let mid = []; for(let c=0;c<k;c++){ const intC = intervaloEfetivoVariavel(X_reais, c, modo); mid.push((intC.min + intC.max) / 2); }
+
+    let zVals = [];
+    for (let i = 0; i < size; i++) {
+        let zRow = [];
+        for (let j = 0; j < size; j++) {
+            let currX = mid.slice();
+            currX[p1 - 1] = gridX1[i]; currX[p2 - 1] = gridX2[j];
+            let z = predizer(currX, B, rotulos);
+            if (isNaN(z) || !isFinite(z)) z = 0;
+            zRow.push(z);
+        }
+        zVals.push(zRow);
+    }
+
+    let estilo = obterEstiloSuperficie();
+    let subtituloModo = modo === 'real' ? 'valores reais' : 'valores codificados';
+    let data = [{
+        z: zVals, x: gridX2, y: gridX1, type: 'surface',
+        colorscale: estilo.colorscale,
+        opacity: 0.96,
+        lighting: { ambient: 0.55, diffuse: 0.85, specular: 0.35, roughness: 0.55, fresnel: 0.15 },
+        lightposition: { x: 100, y: 200, z: 150 },
+        contours: {
+            z: { show: true, usecolormap: true, highlightcolor: "#ffffff", project: { z: true } },
+            x: { show: true, color: estilo.contornoCor, width: 1 },
+            y: { show: true, color: estilo.contornoCor, width: 1 }
+        },
+        colorbar: { title: { text: nomeY, font: { size: 12, color: '#1a3b4f' } }, thickness: 14, len: 0.75, outlinewidth: 0, tickfont: { size: 10 } },
+        hovertemplate: `${nomesX[p2-1]}: %{x:.3f}<br>${nomesX[p1-1]}: %{y:.3f}<br>${nomeY}: %{z:.3f}<extra></extra>`
+    }];
+    let layout = {
+        title: { text: `<b>${nomesX[p1-1]} × ${nomesX[p2-1]}</b> (${subtituloModo})`, font: { size: 15, color: estilo.corTitulo, family: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif" }, x: 0.06, xanchor: 'left' },
+        autosize: true,
+        paper_bgcolor: 'rgba(0,0,0,0)',
+        scene: {
+            xaxis: { title: { text: nomesX[p2-1], font: { size: 12, color: '#1a3b4f' } }, backgroundcolor: 'rgb(246,248,251)', gridcolor: 'rgb(222,228,236)', showbackground: true, zerolinecolor: 'rgb(200,208,220)', tickfont: { size: 10, color: '#495057' } },
+            yaxis: { title: { text: nomesX[p1-1], font: { size: 12, color: '#1a3b4f' } }, backgroundcolor: 'rgb(246,248,251)', gridcolor: 'rgb(222,228,236)', showbackground: true, zerolinecolor: 'rgb(200,208,220)', tickfont: { size: 10, color: '#495057' } },
+            zaxis: { title: { text: nomeY, font: { size: 12, color: '#1a3b4f' } }, backgroundcolor: 'rgb(246,248,251)', gridcolor: 'rgb(222,228,236)', showbackground: true, zerolinecolor: 'rgb(200,208,220)', tickfont: { size: 10, color: '#495057' } },
+            camera: { eye: { x: 1.6, y: -1.6, z: 0.95 } },
+            aspectmode: 'cube',
+            dragmode: 'orbit'
+        },
+        margin: { l: 0, r: 0, b: 0, t: 45 }
+    };
+    Plotly.react(divId, data, layout, { responsive: true, scrollZoom: true });
+}
+
+// ============================================================================
+// 9b. COPIAR TABELAS E GRÁFICOS PARA A ÁREA DE TRANSFERÊNCIA (Excel/Word/etc.)
+// ============================================================================
+// Extrai qualquer tabela HTML (estática OU grade editável com <input>) em duas formas:
+// TSV (cola como tabela no Excel) e uma lista de linhas/colunas (para montar o HTML da tabela).
+// Funciona tanto nas tabelas de resultado (Coeficientes, ANOVA, Efeitos, ...) quanto nas grades
+// de entrada Matriz X / Matriz Y, sempre lendo o valor ATUAL de cada célula (inclusive editado
+// à mão), nunca o texto "congelado" de quando a tabela foi desenhada.
+function extrairTabelaGenerica(tableEl){
+    const ths = Array.from(tableEl.querySelectorAll('thead th')).map((th,i)=>{
+        const txt = th.textContent.trim();
+        return (i===0 && txt==='') ? 'Ensaio' : txt;
+    });
+    const linhas = Array.from(tableEl.querySelectorAll('tbody tr')).map(tr=>
+        Array.from(tr.children).map(td=>{
+            const input = td.querySelector('input');
+            return (input ? input.value : td.textContent.trim());
+        })
+    );
+    return {headers: ths, linhas};
+}
+function paraTSV(headers, linhas){ return [headers.join('\t')].concat(linhas.map(l=>l.join('\t'))).join('\n'); }
+function paraHTMLTabela(headers, linhas){
+    let html = '<table border="1" cellspacing="0" cellpadding="4"><thead><tr>' + headers.map(h=>`<th>${escapeHtml(h)}</th>`).join('') + '</tr></thead><tbody>';
+    linhas.forEach(l=>{ html += '<tr>' + l.map(v=>`<td>${escapeHtml(v)}</td>`).join('') + '</tr>'; });
+    html += '</tbody></table>';
+    return html;
+}
+// Feedback visual rápido no próprio botão clicado ("✅ Copiado!"), sem precisar de toast/alert.
+function feedbackBotao(botaoEl, msg){
+    if(!botaoEl) return;
+    if(botaoEl.dataset.original === undefined) botaoEl.dataset.original = botaoEl.innerHTML;
+    botaoEl.innerHTML = msg;
+    clearTimeout(botaoEl._feedbackTimeout);
+    botaoEl._feedbackTimeout = setTimeout(()=>{ botaoEl.innerHTML = botaoEl.dataset.original; }, 1600);
+}
+// Copia uma tabela (por seletor CSS ou elemento direto) tanto como HTML (Word/Excel colam como
+// tabela de verdade) quanto como texto TSV (fallback para navegadores sem suporte a ClipboardItem).
+async function copiarTabelaPorSeletor(seletor, evento){
+    const botaoEl = evento && evento.currentTarget;
+    const tableEl = typeof seletor === 'string' ? document.querySelector(seletor) : seletor;
+    if(!tableEl){ alert('Nada para copiar ainda — gere o planejamento e calcule primeiro.'); return; }
+    const {headers, linhas} = extrairTabelaGenerica(tableEl);
+    if(linhas.length===0){ alert('Nada para copiar ainda — gere o planejamento e calcule primeiro.'); return; }
+    const tsv = paraTSV(headers, linhas);
+    const html = paraHTMLTabela(headers, linhas);
+    try{
+        if(navigator.clipboard && window.ClipboardItem){
+            const item = new ClipboardItem({
+                'text/html': new Blob([html], {type:'text/html'}),
+                'text/plain': new Blob([tsv], {type:'text/plain'})
+            });
+            await navigator.clipboard.write([item]);
+        } else if(navigator.clipboard){
+            await navigator.clipboard.writeText(tsv);
+        } else {
+            throw new Error('Clipboard API indisponível');
+        }
+        feedbackBotao(botaoEl, '✅ Copiado!');
+    }catch(e){
+        try{
+            await navigator.clipboard.writeText(tsv);
+            feedbackBotao(botaoEl, '✅ Copiado (texto)!');
+        }catch(e2){
+            alert('Não foi possível copiar automaticamente (permissão do navegador). Selecione a tabela manualmente e use Ctrl+C.');
+        }
+    }
+}
+// Copia um gráfico Plotly como imagem PNG (área de transferência); se o navegador não suportar
+// copiar imagem, baixa o PNG como alternativa.
+function baixarDataUrl(dataUrl, nomeArquivo){
+    const a = document.createElement('a'); a.href = dataUrl; a.download = nomeArquivo; document.body.appendChild(a); a.click(); a.remove();
+}
+async function copiarGraficoComoImagem(divId, botaoEl){
+    const el = document.getElementById(divId);
+    if(!window.Plotly || !el || !el.querySelector('svg')){ alert('Gere o gráfico antes de copiar.'); return; }
+    let dataUrl;
+    try{ dataUrl = await Plotly.toImage(divId, {format:'png', width: Math.max(700, el.offsetWidth||700), height: Math.max(450, el.offsetHeight||450), scale:2}); }
+    catch(e){ alert('Não foi possível gerar a imagem do gráfico: ' + e.message); return; }
+    try{
+        if(!navigator.clipboard || !window.ClipboardItem) throw new Error('Clipboard de imagem indisponível');
+        const blob = await (await fetch(dataUrl)).blob();
+        await navigator.clipboard.write([new ClipboardItem({'image/png': blob})]);
+        feedbackBotao(botaoEl, '✅ Copiado!');
+    }catch(e){
+        baixarDataUrl(dataUrl, divId + '.png');
+        feedbackBotao(botaoEl, '⬇️ Baixado');
+    }
+}
+
+// ============================================================================
+// 9c. RELATÓRIO COMPLETO (para imprimir / salvar como PDF / baixar como HTML)
+// ============================================================================
+function tabelaVariaveisRelatorioHtml(){
+    const nomes = estado.nomesX;
+    const linhas = nomes.map((n,i)=>{
+        const lim = estado.limitesReais && estado.limitesReais[i];
+        const temLim = estado.modoReal && lim && lim.min!==null && lim.max!==null;
+        return `<tr><td>${escapeHtml(n)}</td><td>${temLim?lim.min:'—'}</td><td>${temLim?lim.max:'—'}</td></tr>`;
+    }).join('');
+    return `<table><thead><tr><th>Variável</th><th>Valor Real Mínimo</th><th>Valor Real Máximo</th></tr></thead><tbody>${linhas}</tbody></table>`;
+}
+async function gerarRelatorio(){
+    if(!estado.matrizX || !estado.matrizX.length || !window.__debugUltimoResultado){
+        alert('Gere o planejamento e calcule o modelo antes de gerar o relatório.');
+        return;
+    }
+    const janela = window.open('', '_blank');
+    if(!janela){ alert('Não foi possível abrir a janela do relatório — verifique se o navegador bloqueou pop-ups para esta página.'); return; }
+    janela.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Gerando relatório...</title></head><body style="font-family:sans-serif;padding:30px;color:#555;">Gerando relatório, aguarde um instante…</body></html>');
+
+    const isFatorialModel = estado.familia === 'fatorial';
+
+    let imgPareto = null;
+    if(isFatorialModel && currentNomesEfeitos.length && document.getElementById('pareto-content').querySelector('svg')){
+        try{ imgPareto = await Plotly.toImage('pareto-content', {format:'png', width:850, height: Math.max(320, document.getElementById('pareto-content').offsetHeight||400), scale:2}); }catch(e){}
+    }
+    let imgNormalProb = null, imgNormalZ = null;
+    if(isFatorialModel && currentDadosGraficoNormal.length){
+        // Garante que os dois gráficos normais estejam desenhados (podem nunca ter sido exibidos,
+        // já que a aba só desenha ao ser aberta) antes de tentar capturá-los como imagem — espera
+        // inclusive o pós-processamento que afasta rótulos sobrepostos terminar.
+        await plotarGraficoNormal(currentDadosGraficoNormal, currentLinhaGraficoNormal);
+        try{ imgNormalProb = await Plotly.toImage('normal-prob-content', {format:'png', width:900, height:480, scale:2}); }catch(e){}
+        try{ imgNormalZ = await Plotly.toImage('normal-z-content', {format:'png', width:900, height:480, scale:2}); }catch(e){}
+    }
+    let imgsSuperficies = [];
+    const divsSuperficie = document.querySelectorAll('#surfaces-wrapper [id^="surface-plot-"]');
+    for(const divEl of divsSuperficie){
+        try{ const img = await Plotly.toImage(divEl.id, {format:'png', width:700, height:520, scale:2}); imgsSuperficies.push(img); }catch(e){}
+    }
+
+    const tabelaCoef = document.getElementById('tbody-coef').closest('table');
+    const tabelaAnova = document.querySelector('#anova-content table');
+    const tabelaPooled = document.getElementById('tabela-pooled-si');
+    const tabelaEfeitos = document.getElementById('tbody-efeitos').closest('table');
+    const temConfundimento = isFatorialModel && estado.n>0 && document.getElementById('confund-content').innerHTML.trim();
+    const temOpt = document.getElementById('opt-container-wrapper').style.display !== 'none';
+    const eqRealVisivel = document.getElementById('eq-container-real').classList.contains('alert-success');
+    const notaVisivel = document.getElementById('nota-interacoes').style.display !== 'none';
+    const conclusaoAnova = document.getElementById('conclusao-container');
+
+    let numSecao = 4;
+    let html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Relatório — ${escapeHtml(estado.nomeY)}</title>
+<style>
+  body{font-family: Arial, Helvetica, sans-serif; color:#212529; margin:28px auto; max-width:900px; font-size:14px; line-height:1.45;}
+  h1{font-size:22px; border-bottom:3px solid #0d6efd; padding-bottom:8px; margin-bottom:4px;}
+  h2{font-size:16px; color:#0d6efd; margin-top:26px; border-bottom:1px solid #dee2e6; padding-bottom:4px;}
+  h3{font-size:13px; margin:14px 0 6px; color:#495057;}
+  table{border-collapse:collapse; width:100%; margin:8px 0 16px; font-size:12.5px;}
+  th,td{border:1px solid #ccc; padding:4px 8px; text-align:center;}
+  th{background:#eef2f7;}
+  .eq{font-family:Consolas,Monaco,monospace; background:#f1f3f5; padding:10px 12px; border-radius:6px; font-weight:bold; word-break:break-word; font-size:13px;}
+  .eq-real{background:#eafaf0;}
+  .nota{background:#eaf5ff; border:1px solid #b6dcff; padding:8px 12px; border-radius:6px; font-size:12.5px; margin-top:8px;}
+  img{max-width:100%; border:1px solid #dee2e6; border-radius:6px;}
+  .grid-imgs{display:flex; flex-wrap:wrap; gap:16px;}
+  .grid-imgs figure{margin:0; width:320px;}
+  .grid-imgs-full{display:flex; flex-direction:column; gap:16px;}
+  .grid-imgs-full figure{margin:0; width:100%; max-width:720px;}
+  figcaption{font-size:11.5px; color:#666; text-align:center; margin-top:2px;}
+  .info-planejamento{background:#f0f7ff; border:1px solid #cce5ff; border-radius:8px; padding:10px 14px; font-size:13px;}
+  .info-planejamento b{color:#0d6efd;}
+  .alert{padding:8px 12px; border-radius:6px; font-size:12.5px; margin-top:6px;}
+  .alert-info{background:#eaf5ff; border:1px solid #b6dcff;}
+  .rodape{margin-top:36px; padding-top:10px; border-top:1px solid #eee; font-size:11px; color:#999; text-align:center;}
+  .barra-topo{ text-align:right; margin-bottom:14px; }
+  .barra-topo button{ padding:7px 16px; margin-left:8px; border-radius:6px; border:1px solid #0d6efd; background:#0d6efd; color:#fff; cursor:pointer; font-weight:bold; font-size:13px; }
+  .barra-topo button.secundario{ background:#fff; color:#0d6efd; }
+  @media print{ .barra-topo{ display:none; } h2{ break-after: avoid; } table, img, figure{ break-inside: avoid; } }
+</style></head><body>
+<div class="barra-topo">
+  <button class="secundario" onclick="baixarRelatorioHTML()">💾 Baixar (.html)</button>
+  <button onclick="window.print()">🖨️ Imprimir / Salvar PDF</button>
+</div>
+<h1>Relatório de Planejamento Experimental</h1>
+<p style="color:#666;">Gerado em ${new Date().toLocaleString('pt-BR')}</p>
+
+<h2>1. Informações do Planejamento</h2>
+<div class="info-planejamento">${document.getElementById('info-planejamento').innerHTML}</div>
+
+<h2>2. Variáveis</h2>
+${tabelaVariaveisRelatorioHtml()}
+
+<h2>3. Matriz do Planejamento e Respostas</h2>
+<h3>Matriz X${estado.modoReal?' (valor real, codificado entre parênteses)':' (codificada)'}</h3>
+${(()=>{ const {headers,linhas}=extrairTabelaGenerica(document.getElementById('grid-x')); return paraHTMLTabela(headers,linhas); })()}
+<h3>Matriz Y</h3>
+${(()=>{ const {headers,linhas}=extrairTabelaGenerica(document.getElementById('grid-y')); return paraHTMLTabela(headers,linhas); })()}
+
+<h2>${numSecao++}. Equação do Modelo</h2>
+<div class="eq">${escapeHtml(document.getElementById('eq-container').innerText)}</div>
+${eqRealVisivel ? `<div class="eq eq-real" style="margin-top:8px;">${escapeHtml(document.getElementById('eq-container-real').innerText)}</div>` : ''}
+${notaVisivel ? `<div class="alert alert-info">${document.getElementById('nota-interacoes').innerHTML}</div>` : ''}
+
+${temOpt ? `<h2>${numSecao++}. Ponto Estacionário (Ótimo)</h2><table><tbody>` + Array.from(document.querySelectorAll('#opt-container > div')).map(col=>{
+    const nome = col.querySelector('small')?.textContent.trim() || '';
+    const valores = Array.from(col.querySelectorAll('span')).map(s=>s.textContent.trim()).join(' / ');
+    return nome ? `<tr><td style="text-align:left;"><b>${escapeHtml(nome)}</b></td><td>${escapeHtml(valores)}</td></tr>` : '';
+}).join('') + `</tbody></table>` : ''}
+
+<h2>${numSecao++}. Coeficientes do Modelo</h2>
+${(()=>{ const {headers,linhas}=extrairTabelaGenerica(tabelaCoef); return paraHTMLTabela(headers,linhas); })()}
+
+<h2>${numSecao++}. ANOVA</h2>
+${tabelaAnova ? (()=>{ const {headers,linhas}=extrairTabelaGenerica(tabelaAnova); return paraHTMLTabela(headers,linhas); })() : '<p>—</p>'}
+${conclusaoAnova ? conclusaoAnova.innerHTML.replace(/alert-info/g,'').replace(/class="[^"]*"/,'class="alert alert-info"') : ''}
+
+<h2>${numSecao++}. Detalhe do Erro Experimental</h2>
+<h3>${escapeHtml(document.getElementById('titulo-detalhe-erro').textContent)}</h3>
+${(()=>{ const {headers,linhas}=extrairTabelaGenerica(tabelaPooled); return paraHTMLTabela(headers,linhas); })()}
+<p>MQ Erro Puro: <b>${document.getElementById('val-sp2').textContent}</b> &nbsp;&nbsp; GL do Erro Puro: <b>${document.getElementById('val-gl').textContent}</b></p>
+
+${isFatorialModel ? `<h2>${numSecao++}. Efeitos${imgPareto?' e Gráfico de Pareto':''}</h2>
+${(()=>{ const {headers,linhas}=extrairTabelaGenerica(tabelaEfeitos); return paraHTMLTabela(headers,linhas); })()}
+${imgPareto?`<img src="${imgPareto}" alt="Gráfico de Pareto">`:''}` : ''}
+
+${(isFatorialModel && currentDadosGraficoNormal.length) ? `<h2>${numSecao++}. Gráfico Normal dos Efeitos</h2>
+<div class="alert alert-info">${document.getElementById('nota-grafico-normal').innerHTML}</div>
+<div class="grid-imgs-full">${imgNormalProb?`<figure><img src="${imgNormalProb}"><figcaption>Probabilidade cumulativa</figcaption></figure>`:''}${imgNormalZ?`<figure><img src="${imgNormalZ}"><figcaption>Z (escores normais)</figcaption></figure>`:''}</div>
+${(()=>{ const {headers,linhas}=extrairTabelaGenerica(document.getElementById('tbody-normal').closest('table')); return paraHTMLTabela(headers,linhas); })()}` : ''}
+
+${temConfundimento ? `<h2>${numSecao++}. Confundimento</h2>${document.getElementById('confund-content').innerHTML}` : ''}
+
+${imgsSuperficies.length ? `<h2>${numSecao++}. Superfícies de Resposta 3D</h2><div class="grid-imgs">${imgsSuperficies.map((src,i)=>`<figure><img src="${src}"><figcaption>Superfície ${i+1}</figcaption></figure>`).join('')}</div>` : ''}
+
+<div class="rodape">Relatório gerado automaticamente pela Calculadora de Planejamentos, ANOVA &amp; Doehlert.</div>
+<script>
+function baixarRelatorioHTML(){
+    const clone = document.documentElement.cloneNode(true);
+    const barra = clone.querySelector('.barra-topo'); if(barra) barra.remove();
+    clone.querySelectorAll('script').forEach(s=>s.remove());
+    const conteudo = '<' + '!DOCTYPE html>\\n' + clone.outerHTML;
+    const blob = new Blob([conteudo], {type:'text/html'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'relatorio_doe_${new Date().toISOString().slice(0,10)}.html'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 3000);
+}
+<\/script>
+</body></html>`;
+
+    janela.document.open();
+    janela.document.write(html);
+    janela.document.close();
+}
+
+// ============================================================================
+// 10. SALVAR / ABRIR (JSON)
+// ============================================================================
+async function salvarDadosJSON(){
+    if(!estado.matrizX.length){ alert('Gere um planejamento e calcule antes de salvar.'); return; }
+    const k = estado.k, nRows = estado.matrizX.length;
+    const metodoErro = document.getElementById('select-metodo-erro').value;
+    // Sempre salva a matriz X CODIFICADA (independente de a grade estar exibindo real ou
+    // codificado no momento), para que o arquivo seja sempre reprodutível; os valores reais
+    // mín/máx são salvos à parte e reaplicados ao reabrir.
+    const { X_cod, limitesReaisAtuais } = obterMatrizXCodificadaAtual(k, nRows);
+    const dados = {
+        familia: estado.familia, k: k, n: estado.n, temCentro: estado.temCentro, nc: estado.nc,
+        metodoErro: metodoErro,
+        nomeY: document.getElementById('nome-y').value,
+        nomesX: lerNomesX(k),
+        matrizX: X_cod,
+        matrizY: lerGrid('gy', nRows, colunasY(metodoErro).length),
+        limitesReais: limitesReaisAtuais
+    };
+    const conteudo = JSON.stringify(dados, null, 2);
+    const nomeSugerido = `projeto_${new Date().toISOString().slice(0,10)}.json`;
+
+    // Navegadores baseados em Chromium (Chrome, Edge) suportam uma caixa de diálogo nativa
+    // "Salvar como", que deixa escolher a pasta de destino. Firefox/Safari não suportam essa
+    // API ainda — nesses casos cai para o método antigo (baixa para a pasta padrão de downloads).
+    if(window.showSaveFilePicker){
+        try{
+            const handle = await window.showSaveFilePicker({
+                suggestedName: nomeSugerido,
+                types: [{ description: 'Arquivo JSON', accept: {'application/json': ['.json']} }]
+            });
+            const writable = await handle.createWritable();
+            await writable.write(conteudo);
+            await writable.close();
+            return;
+        }catch(err){
+            if(err && err.name === 'AbortError') return; // usuário cancelou a caixa de diálogo
+            console.warn('Caixa de diálogo "Salvar como" indisponível, usando modo compatível:', err);
+        }
+    }
+    const nomeArquivo = prompt("Nome do arquivo:", nomeSugerido.replace(/\.json$/,''));
+    if (!nomeArquivo) return;
+    let fn = nomeArquivo.endsWith(".json") ? nomeArquivo : nomeArquivo + ".json";
+    let dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(conteudo);
+    let a = document.createElement('a'); a.setAttribute("href", dataStr); a.setAttribute("download", fn); document.body.appendChild(a); a.click(); a.remove();
+}
+
+function carregarDadosJSON(event){
+    const file = event.target.files[0]; if(!file) return;
+    let reader = new FileReader();
+    reader.onload = function(e){
+        try{
+            const dados = JSON.parse(e.target.result);
+            document.getElementById('select-familia').value = dados.familia || 'fatorial';
+            document.getElementById('input-k').value = dados.k || 3;
+            document.getElementById('input-n').value = dados.n || 0;
+            document.getElementById('check-centro').checked = !!dados.temCentro;
+            document.getElementById('input-nc').value = dados.nc || 3;
+            document.getElementById('select-metodo-erro').value = dados.metodoErro || 'duplicata';
+            document.getElementById('nome-y').value = dados.nomeY || 'Resposta (Y)';
+            atualizarControles();
+            atualizarNomesXContainer(dados.k);
+            (dados.nomesX||[]).forEach((nome,i)=>{ const el = document.getElementById(`nome-x${i+1}`); if(el) el.value = nome; });
+            (dados.limitesReais||[]).forEach((lim,i)=>{
+                const elMin = document.getElementById(`real-min-x${i+1}`), elMax = document.getElementById(`real-max-x${i+1}`);
+                if(elMin) elMin.value = (lim && lim.min!==null && lim.min!==undefined) ? lim.min : '';
+                if(elMax) elMax.value = (lim && lim.max!==null && lim.max!==undefined) ? lim.max : '';
+            });
+
+            estado.familia = dados.familia; estado.k = dados.k; estado.n = dados.n||0;
+            estado.temCentro = !!dados.temCentro; estado.nc = dados.nc||3;
+            estado.nomesX = lerNomesX(dados.k);
+
+            if(dados.familia==='fatorial' && dados.n>0){
+                const p = dados.k - dados.n;
+                const gerado = escolherGeradoresOtimo(p, dados.n);
+                estado.meta = {tipo:'fatorial', p, n:dados.n, chosenWords: gerado.chosenWords, definingWords: gerado.definingWords, resolution: gerado.resolution, aberration: gerado.aberration, nFatorial: 1<<p, nc: dados.nc||0};
+            } else if(dados.familia==='fatorial'){
+                estado.meta = {tipo:'fatorial', p: dados.k, n:0, chosenWords:[], definingWords:[], resolution: Infinity, aberration:0, nFatorial: 1<<dados.k, nc: dados.nc||0};
+            } else if(dados.familia==='ccd'){
+                estado.meta = {tipo:'ccd', n:0, resolution: Infinity, alpha: Math.pow(dados.matrizX.length - dados.nc - 2*dados.k,0.25)||0, F: dados.matrizX.length - dados.nc - 2*dados.k, nc: dados.nc||0};
+            } else {
+                estado.meta = {tipo:'doehlert', nPontos: dados.matrizX.length - (dados.nc||0), nc: dados.nc||0};
+            }
+
+            estado.matrizX = dados.matrizX;
+            estado.metodoErro = dados.metodoErro || 'duplicata';
+            atualizarLabelMatrizY();
+
+            estado.limitesCod = limitesCodPorColuna(dados.matrizX);
+            const limitesReaisCarregados = lerLimitesReais(dados.k);
+            estado.limitesReais = limitesReaisCarregados;
+            estado.modoReal = limitesReaisCompletos(limitesReaisCarregados, dados.k);
+            const celulasX = celulasXParaExibicao(dados.matrizX, estado.modoReal, estado.limitesCod, limitesReaisCarregados);
+
+            const colsY = colunasY(estado.metodoErro);
+            construirGrid(document.getElementById('grid-x'), dados.matrizX.length, dados.k, estado.nomesX, 'gx', celulasX);
+            construirGrid(document.getElementById('grid-y'), dados.matrizX.length, colsY.length, colsY, 'gy', dados.matrizY);
+            atualizarLabelMatrizX();
+            atualizarInfoPlanejamento();
+            atualizarVisibilidadeAbas();
+            processarModelo();
+        }catch(err){ alert('Erro ao carregar arquivo: '+err.message); }
+    };
+    reader.readAsText(file);
+    event.target.value = '';
+}
+
+// ============================================================================
+// 11. INICIALIZAÇÃO
+// ============================================================================
+atualizarControles();
+atualizarNomesXContainer(parseInt(document.getElementById('input-k').value));
+atualizarBotoesEixoSuperficie();
+// Modo de cor padrão é "Colorido" — mostra o painel de paleta já na abertura da página.
+exibirFlex('painel-paleta-cor', modoCorSuperficie === 'colorido');
+atualizarPreviewPaletaPersonalizada();
+
+// O Plotly não consegue medir a largura de um gráfico desenhado dentro de uma aba do Bootstrap
+// que ainda está oculta (display:none) — resultado: ao calcular com a aba "Coeficientes" ativa
+// (a aba padrão), o Pareto era desenhado com largura zero e ficava em branco até a página ser
+// redimensionada. Correção: redesenhar o Pareto sempre que a aba fica visível.
+const paretoTabButton = document.querySelector('#pareto-tab-btn button');
+if (paretoTabButton) {
+    paretoTabButton.addEventListener('shown.bs.tab', function(){
+        if (currentNomesEfeitos.length > 0) {
+            gerarGraficoPareto(currentEfeitos, currentNomesEfeitos, currentMargemErro, currentLegendaX);
+        }
+    });
+}
+const normalTabButton = document.querySelector('#normal-tab-btn button');
+if (normalTabButton) {
+    normalTabButton.addEventListener('shown.bs.tab', function(){
+        if (currentDadosGraficoNormal.length > 0) {
+            plotarGraficoNormal(currentDadosGraficoNormal, currentLinhaGraficoNormal);
+        }
+    });
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
