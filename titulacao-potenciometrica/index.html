@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1e3c72">
+<title>Titulação Potenciométrica</title>
+<meta name="description" content="Curva de titulação, derivadas e ponto de equivalência">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Titulação">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="author" content="Prof. Dr. Pedro O. Luccas">
+<script src="vendor/chart.umd.js"></script>
+
+<style>
+:root{
+  --bg:#eef2f8; --card:#ffffff; --ink:#14213d; --muted:#5b6b84; --line:#dfe5ef;
+  --soft:#f4f7fc; --brand:#2a5298; --brand-2:#1e3c72; --brand-soft:#e6eefb;
+  --accent:#e4572e; --accent-soft:#fdece7; --ok:#2a9d8f; --warn-bg:#fff6dd; --warn:#8a6100;
+  --c-curve:#2a9d8f; --c-d1:#7b5cd6; --c-d2:#e08a1e;
+  --radius:14px; --shadow:0 1px 2px rgba(20,33,61,.06),0 8px 24px rgba(20,33,61,.08);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45;min-height:100vh}
+button,input,textarea{font:inherit;color:inherit}
+
+/* ---------- Topo ---------- */
+.topbar{background:linear-gradient(135deg,var(--brand-2),var(--brand));color:#fff;padding:18px 16px;padding-top:max(18px,env(safe-area-inset-top))}
+.topbar-inner{max-width:1400px;margin:0 auto;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logo-box{background:#fff;border-radius:10px;padding:5px 9px;display:flex;align-items:center;flex:none}
+.logo-box img{display:block;height:62px;width:auto;max-width:170px;object-fit:contain}
+.brand h1{font-size:1.35rem;font-weight:700;letter-spacing:-.01em}
+.brand p{opacity:.8;font-size:.9rem}
+.brand .autor{opacity:.75;font-size:.75rem;font-weight:500;margin-top:1px}
+.file-actions{display:flex;gap:8px;flex-wrap:wrap}
+.tb-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;padding:9px 14px;border-radius:10px;cursor:pointer;font-weight:600;font-size:.9rem;transition:background .2s}
+.tb-btn:hover{background:rgba(255,255,255,.22)}
+.tb-btn.primary{background:#fff;color:var(--brand-2);border-color:#fff}
+.tb-btn.primary:hover{background:#eaf0fb}
+.tb-btn svg{width:16px;height:16px}
+
+/* ---------- Layout ---------- */
+.layout{max-width:1400px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:1fr}
+@media (min-width:1000px){
+  .layout{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:start;padding:24px}
+  .col{display:grid;gap:16px}
+}
+.col{display:grid;gap:16px;min-width:0}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;min-width:0}
+.card h2{font-size:1.05rem;color:var(--brand-2);margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.card h2 small{font-weight:500;color:var(--muted);font-size:.8rem}
+
+/* ---------- Formulário ---------- */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-grid .full{grid-column:1/-1}
+label.field{display:flex;flex-direction:column;gap:5px;font-size:.82rem;font-weight:600;color:var(--muted)}
+.field input,.field textarea{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--soft);font-size:1rem;font-weight:500;color:var(--ink);width:100%;outline:none;transition:border-color .15s,background .15s}
+.field textarea{resize:vertical;min-height:60px}
+.field input:focus,.field textarea:focus{border-color:var(--brand);background:#fff}
+
+/* ---------- Resultados ---------- */
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media (min-width:600px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:var(--soft);border-radius:12px;padding:12px;border:1px solid var(--line)}
+.kpi .lbl{font-size:.8rem;color:var(--muted);font-weight:600}
+.kpi .val{font-size:1.5rem;font-weight:700;color:var(--brand-2);font-variant-numeric:tabular-nums;margin-top:2px;word-break:break-word}
+.kpi .unit{font-size:.8rem;color:var(--muted)}
+.kpi.hl{background:var(--brand-soft);border-color:#c9d8f3}
+.formula{margin-top:12px;background:var(--soft);border:1px dashed var(--line);border-radius:10px;padding:10px 12px;font-family:ui-monospace,Consolas,monospace;font-size:.85rem;overflow-x:auto;white-space:nowrap}
+.notice{margin-top:10px;border-radius:10px;padding:10px 12px;font-size:.88rem;background:#e9f6f4;color:#1d6b62}
+.notice.warn{background:var(--warn-bg);color:var(--warn)}
+.notice:empty{display:none}
+
+/* ---------- Tabela ---------- */
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 13px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;font-weight:600;font-size:.88rem;transition:all .15s}
+.btn:hover{border-color:var(--brand);color:var(--brand)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{background:var(--brand-2);color:#fff}
+.btn.danger:hover{border-color:var(--accent);color:var(--accent)}
+.table-wrap{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:12px;-webkit-overflow-scrolling:touch}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:680px;font-variant-numeric:tabular-nums}
+thead th{position:sticky;top:0;z-index:2;background:#f0f4fa;color:var(--brand-2);font-size:.78rem;font-weight:700;text-align:center;padding:9px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+thead th .sub{display:block;font-weight:500;color:var(--muted);font-size:.7rem}
+tbody td{border-bottom:1px solid var(--line);padding:3px 4px;text-align:center;font-size:.9rem}
+tbody tr:last-child td{border-bottom:none}
+td.idx{color:var(--muted);font-size:.78rem;width:34px}
+td.calc{color:var(--muted);padding:0 8px;white-space:nowrap}
+td.calc.neg{color:#b33a1c}
+td.calc.d1{color:var(--c-d1)} td.calc.d2{color:#a8620f}
+td.calc.d2.neg{color:#b33a1c}
+th.th-in{background:#e8eef9}
+.cell{width:100%;min-width:72px;border:1px solid transparent;border-radius:8px;padding:8px 6px;text-align:center;background:var(--soft);font-size:1rem;outline:none}
+.cell:focus{border-color:var(--brand);background:#fff}
+.cell.bad{border-color:var(--accent);background:var(--accent-soft)}
+.del{width:30px;height:30px;border-radius:8px;border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:1.1rem;line-height:1}
+.del:hover{background:var(--accent-soft);color:var(--accent)}
+tr.eq td{background:#fff3ec}
+tr.eq td.idx{color:var(--accent);font-weight:700}
+.legend-note{margin-top:8px;font-size:.78rem;color:var(--muted)}
+
+/* ---------- Gráficos ---------- */
+.tabs{display:flex;gap:6px;margin-bottom:12px;background:var(--soft);padding:4px;border-radius:12px}
+.tab{flex:1;padding:8px 6px;border:none;background:transparent;border-radius:9px;font-weight:600;font-size:.85rem;color:var(--muted);cursor:pointer}
+.tab.active{background:#fff;color:var(--brand-2);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.chart-panel{margin-bottom:14px}
+.chart-panel:last-child{margin-bottom:0}
+.chart-title{font-size:.88rem;font-weight:700;color:var(--ink);margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.chart-box{position:relative;height:280px}
+@media (max-width:999px){
+  .chart-panel{display:none;margin-bottom:0}
+  .chart-panel.active{display:block}
+  .chart-box{height:300px}
+}
+@media (min-width:1000px){.tabs{display:none}.chart-box{height:240px}}
+
+/* ---------- Info ---------- */
+details.info{grid-column:1/-1}
+details.info summary{cursor:pointer;font-weight:700;color:var(--brand-2);list-style:none}
+details.info summary::before{content:"▸ ";}
+details.info[open] summary::before{content:"▾ ";}
+details.info ul{margin-top:10px;padding-left:20px;color:var(--muted);font-size:.9rem}
+details.info li{margin-bottom:6px}
+
+/* ---------- Validade e bloqueio ---------- */
+[hidden]{display:none!important}
+.app-foot{max-width:1400px;margin:0 auto;padding:0 16px calc(20px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:.82rem}
+.app-foot .btn svg,.gate .btn svg{width:15px;height:15px}
+.gate{position:fixed;inset:0;z-index:40;background:linear-gradient(135deg,var(--brand-2),var(--brand));overflow:auto;display:flex;padding:max(20px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom))}
+.gate-card{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:22px;width:100%;max-width:430px;margin:auto}
+.gate-logo{display:block;height:84px;max-width:230px;object-fit:contain;margin:0 auto 14px}
+.gate-card h2{font-size:1.2rem;color:var(--brand-2);margin-bottom:6px}
+.gate-card>p,.gate-panel>p{color:var(--muted);font-size:.92rem;margin-bottom:14px}
+.gate-panel form{display:grid;gap:12px}
+.gate-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.gate-actions .btn{flex:1 1 auto;padding:11px 13px}
+.gate-erro{color:#b33a1c;font-size:.88rem;font-weight:600}
+.gate-erro:empty{display:none}
+.gate-ok{background:#e9f6f4;color:#1d6b62;border-radius:10px;padding:10px 12px;font-size:.9rem;margin-bottom:12px}
+
+/* ---------- Toast ---------- */
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:.9rem;opacity:0;pointer-events:none;transition:all .25s;z-index:50;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media (max-width:520px){
+  .brand h1{font-size:1.1rem}
+  .logo-box img{height:56px;max-width:104px}
+  .file-actions{width:100%;display:grid;grid-template-columns:repeat(4,1fr)}
+  .tb-btn{justify-content:center;padding:9px 6px;font-size:.8rem;flex-direction:column;gap:3px}
+  .form-grid{grid-template-columns:1fr 1fr}
+  .card{padding:14px}
+  .layout{padding:12px;gap:12px}
+  .toolbar .btn{flex:1 1 auto}
+  .kpi .val{font-size:1.25rem}
+}
+@media print{
+  .topbar .file-actions,.toolbar,.del,.tabs,.app-foot,.gate{display:none!important}
+  .chart-panel{display:block!important}
+  body{background:#fff}.card{box-shadow:none;border:1px solid #ddd}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="logo-box"><img src="logo-unifal.png" alt="UNIFAL-MG" onerror="this.parentNode.hidden=true"></div>
+      <div>
+        <h1>Titulação Potenciométrica</h1>
+        <p>Curva, derivadas e ponto de equivalência</p>
+        <p class="autor">Prof. Dr. Pedro O. Luccas</p>
+      </div>
+    </div>
+    <div class="file-actions">
+      <button class="tb-btn" id="btn-novo" title="Começar um novo experimento">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Novo</button>
+      <button class="tb-btn" id="btn-abrir" title="Abrir arquivo .json ou .csv">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Abrir</button>
+      <button class="tb-btn primary" id="btn-salvar" title="Salvar experimento (.json)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg>Salvar</button>
+      <button class="tb-btn" id="btn-csv" title="Exportar tabela com derivadas (.csv)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg>CSV</button>
+      <input type="file" id="file-input" accept=".json,.csv,.txt,application/json,text/csv,text/plain" hidden>
+    </div>
+  </div>
+</header>
+
+<main class="layout">
+  <div class="col">
+    <section class="card">
+      <h2>Experimento</h2>
+      <div class="form-grid">
+        <label class="field full">Identificação da amostra
+          <input data-meta="titulo" placeholder="Ex.: HCl – grupo 3" autocomplete="off">
+        </label>
+        <label class="field">Data
+          <input data-meta="data" type="date">
+        </label>
+        <label class="field">Proporção ácido:base
+          <input data-meta="estequiometria" inputmode="decimal" placeholder="1">
+        </label>
+        <label class="field"><span>C<sub>base</sub> (mol/L)</span>
+          <input data-meta="cBase" inputmode="decimal" placeholder="0,100">
+        </label>
+        <label class="field"><span>V<sub>amostra</sub> (mL)</span>
+          <input data-meta="vAmostra" inputmode="decimal" placeholder="25,0">
+        </label>
+        <label class="field full">Observações
+          <textarea data-meta="obs" rows="2" placeholder="Eletrodo, temperatura, indicador…"></textarea>
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Dados <small id="points-label">0 pontos</small></h2>
+      <div class="toolbar">
+        <button class="btn primary" id="btn-add">+ Linha</button>
+        <button class="btn" id="btn-sort" title="Ordenar linhas por volume">Ordenar</button>
+        <button class="btn" id="btn-exemplo">Exemplo</button>
+        <button class="btn danger" id="btn-limpar">Limpar</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th class="th-in">Volume<span class="sub">mL</span></th>
+              <th class="th-in">pH<span class="sub">&nbsp;</span></th>
+              <th>V̄₁<span class="sub">mL (1ª der.)</span></th>
+              <th>ΔpH/ΔV<span class="sub">1ª derivada</span></th>
+              <th>V̄₂<span class="sub">mL (2ª der.)</span></th>
+              <th>Δ²pH/ΔV²<span class="sub">2ª derivada</span></th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <p class="legend-note">Cada derivada tem seu próprio volume: V̄₁ = média dos volumes da linha anterior e desta (1ª derivada); V̄₂ = média de dois V̄₁ consecutivos (2ª derivada). Com incrementos iguais, V̄₂ coincide com o volume da linha; com incrementos diferentes, não. <kbd>Enter</kbd> avança para a próxima célula. A linha destacada contém o ponto de equivalência.</p>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card">
+      <h2>Resultados</h2>
+      <div class="kpis">
+        <div class="kpi hl"><div class="lbl">V<sub>eq</sub></div><div class="val" id="k-veq">—</div><div class="unit">mL</div></div>
+        <div class="kpi"><div class="lbl">pH no ponto de equivalência</div><div class="val" id="k-ph">—</div><div class="unit">&nbsp;</div></div>
+        <div class="kpi hl"><div class="lbl">C<sub>ácido</sub></div><div class="val" id="k-cac">—</div><div class="unit">mol/L</div></div>
+        <div class="kpi"><div class="lbl">Pontos</div><div class="val" id="k-n">0</div><div class="unit">válidos</div></div>
+      </div>
+      <div class="formula" id="formula">C<sub>ácido</sub> = (C<sub>base</sub> × V<sub>eq</sub>) / V<sub>amostra</sub></div>
+      <div class="notice" id="detect"></div>
+      <div class="notice warn" id="warn"></div>
+    </section>
+
+    <section class="card">
+      <h2>Gráficos</h2>
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="0">Curva</button>
+        <button class="tab" data-tab="1">1ª derivada</button>
+        <button class="tab" data-tab="2">2ª derivada</button>
+      </div>
+      <div class="chart-panel active" data-panel="0">
+        <div class="chart-title"><span class="dot" style="background:var(--c-curve)"></span>Curva de titulação (pH × V)</div>
+        <div class="chart-box"><canvas id="ch-curve"></canvas></div>
+      </div>
+      <div class="chart-panel" data-panel="1">
+        <div class="chart-title"><span class="dot" style="background:var(--c-d1)"></span>Primeira derivada (ΔpH/ΔV)</div>
+        <div class="chart-box"><canvas id="ch-d1"></canvas></div>
+      </div>
+      <div class="chart-panel" data-panel="2">
+        <div class="chart-title"><span class="dot" style="background:var(--c-d2)"></span>Segunda derivada (Δ²pH/ΔV²)</div>
+        <div class="chart-box"><canvas id="ch-d2"></canvas></div>
+      </div>
+    </section>
+  </div>
+
+  <details class="card info">
+    <summary>Como funciona o cálculo</summary>
+    <ul>
+      <li>Os cálculos são refeitos automaticamente a cada valor digitado.</li>
+      <li>1ª derivada por diferenças finitas: ΔpH/ΔV = (pH<sub>i+1</sub> − pH<sub>i</sub>) / (V<sub>i+1</sub> − V<sub>i</sub>), atribuída ao volume médio do intervalo.</li>
+      <li>2ª derivada calculada a partir da 1ª, da mesma forma, e atribuída à média de dois volumes médios consecutivos (V̄₂). Cada gráfico usa o volume da sua própria derivada.</li>
+      <li>O ponto de equivalência é onde a 2ª derivada cruza zero (interpolação linear). Havendo vários cruzamentos, escolhe-se o de maior |ΔpH/ΔV| (inflexão mais acentuada). Sem cruzamento, usa-se o máximo da 1ª derivada.</li>
+      <li>C<sub>ácido</sub> = (C<sub>base</sub> × V<sub>eq</sub> × proporção) / V<sub>amostra</sub>. Proporção = mol de ácido por mol de base (1 para HCl + NaOH; 0,5 para H₂SO₄ + 2 NaOH até o 2º PE).</li>
+      <li><b>Salvar</b> gera um arquivo .json com todos os dados e parâmetros, que pode ser reaberto em <b>Abrir</b>. <b>CSV</b> exporta a tabela com as derivadas (separador “;” e vírgula decimal, compatível com o Excel em português). Os dados também ficam guardados automaticamente neste navegador.</li>
+    </ul>
+  </details>
+</main>
+
+<footer class="app-foot" id="app-foot">
+  <span>© Prof. Dr. Pedro O. Luccas · UNIFAL-MG · Uso livre com atribuição (CC BY 4.0)</span>
+</footer>
+
+<div id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ================= Estado ================= */
+const STORAGE_KEY = 'titulacao-potenciometrica-v2';
+const EXEMPLO = [
+  [0,2.10],[2,2.15],[4,2.20],[6,2.26],[8,2.33],[10,2.41],[12,2.52],[14,2.70],
+  [15,2.89],[15.5,3.10],[16,3.35],[16.5,3.75],[17,6.15],[17.5,9.85],[18,10.45],
+  [18.5,10.75],[19,10.95],[19.5,11.10],[20,11.22],[20.5,11.32],[21,11.40],
+  [22,11.55],[24,11.75],[26,11.88],[28,11.97],[30,12.05]
+];
+
+function hoje(){
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+}
+function novoEstado(){
+  return {
+    meta:{titulo:'', data:hoje(), cBase:'0,100', vAmostra:'25,0', estequiometria:'1', obs:''},
+    rows:[]
+  };
+}
+let state = novoEstado();
+
+/* ================= Utilidades ================= */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+function num(s){
+  if (s === null || s === undefined) return NaN;
+  const t = String(s).trim().replace(/\s/g,'').replace(',', '.');
+  if (t === '' ) return NaN;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : NaN;
+}
+function fmt(x, d){
+  if (!Number.isFinite(x)) return '—';
+  return x.toLocaleString('pt-BR',{minimumFractionDigits:d, maximumFractionDigits:d});
+}
+function toInput(x, d){ return Number.isFinite(x) ? x.toFixed(d).replace('.', ',') : ''; }
+function esc(s){ return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('show'), 2600);
+}
+function interp(arr, xk, yk, x){
+  if (!arr.length) return NaN;
+  for (let i=0;i<arr.length-1;i++){
+    const a=arr[i], b=arr[i+1];
+    if ((a[xk] <= x && b[xk] >= x) || (a[xk] >= x && b[xk] <= x)){
+      if (b[xk] === a[xk]) return a[yk];
+      return a[yk] + (x - a[xk]) * (b[yk] - a[yk]) / (b[xk] - a[xk]);
+    }
+  }
+  return Math.abs(x - arr[0][xk]) < Math.abs(x - arr[arr.length-1][xk]) ? arr[0][yk] : arr[arr.length-1][yk];
+}
+
+/* ================= Cálculos ================= */
+function compute(){
+  const pts = [];
+  state.rows.forEach((r,i)=>{
+    const v = num(r.v), ph = num(r.ph);
+    if (Number.isFinite(v) && Number.isFinite(ph)) pts.push({i, v, ph});
+  });
+
+  const d1 = [], d2 = [];
+  let naoCrescente = false;
+  for (let k=0; k<pts.length-1; k++){
+    const a = pts[k], b = pts[k+1], dV = b.v - a.v;
+    if (dV <= 0){ naoCrescente = true; d1.push({row:b.i, vm:NaN, val:NaN}); continue; }
+    d1.push({row:b.i, vm:(a.v+b.v)/2, val:(b.ph-a.ph)/dV});
+  }
+  for (let k=0; k<d1.length-1; k++){
+    const a = d1[k], b = d1[k+1], dV = b.vm - a.vm;
+    if (!(dV > 0) || !Number.isFinite(a.val) || !Number.isFinite(b.val)){
+      d2.push({row:pts[k+1].i, vm:NaN, val:NaN}); continue;
+    }
+    d2.push({row:pts[k+1].i, vm:(a.vm+b.vm)/2, val:(b.val-a.val)/dV});
+  }
+
+  const f1 = d1.filter(p => Number.isFinite(p.val));
+  const f2 = d2.filter(p => Number.isFinite(p.val));
+  return {pts, d1, d2, f1, f2, naoCrescente, eq: findEq(pts, f1, f2)};
+}
+
+function findEq(pts, f1, f2){
+  if (pts.length < 3 || f1.length < 2) return null;
+  const cross = [];
+  for (let k=0; k<f2.length-1; k++){
+    const a = f2[k], b = f2[k+1];
+    let v = null;
+    if (a.val === 0) v = a.vm;
+    else if (a.val * b.val < 0) v = a.vm - a.val * (b.vm - a.vm) / (b.val - a.val);
+    if (v !== null) cross.push({v, mag: Math.abs(interp(f1,'vm','val',v))});
+  }
+  let v, method;
+  if (cross.length){
+    const best = cross.reduce((m,c)=> c.mag > m.mag ? c : m, cross[0]);
+    v = best.v; method = cross.length > 1 ? 'multi' : 'single';
+  } else {
+    const best = f1.reduce((m,c)=> Math.abs(c.val) > Math.abs(m.val) ? c : m, f1[0]);
+    v = best.vm; method = 'max1';
+  }
+  return {v, ph: interp(pts,'v','ph',v), d1: interp(f1,'vm','val',v), method, n: cross.length};
+}
+
+/* ================= Tabela ================= */
+const tbody = $('#tbody');
+
+function renderTable(){
+  tbody.innerHTML = state.rows.map((r,i)=>`
+    <tr data-i="${i}">
+      <td class="idx">${i+1}</td>
+      <td><input class="cell" data-f="v" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="${esc(r.v)}" aria-label="Volume, linha ${i+1}"></td>
+      <td><input class="cell" data-f="ph" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="${esc(r.ph)}" aria-label="pH, linha ${i+1}"></td>
+      <td class="calc" data-c="vm"></td>
+      <td class="calc d1" data-c="d1"></td>
+      <td class="calc" data-c="vm2"></td>
+      <td class="calc d2" data-c="d2"></td>
+      <td><button class="del" data-del="${i}" title="Remover linha" aria-label="Remover linha ${i+1}">×</button></td>
+    </tr>`).join('');
+  update();
+}
+
+tbody.addEventListener('input', e=>{
+  const inp = e.target.closest('.cell'); if (!inp) return;
+  const i = +inp.closest('tr').dataset.i;
+  state.rows[i][inp.dataset.f] = inp.value;
+  scheduleUpdate();
+});
+tbody.addEventListener('click', e=>{
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  state.rows.splice(+b.dataset.del, 1);
+  renderTable();
+});
+tbody.addEventListener('keydown', e=>{
+  if (e.key !== 'Enter') return;
+  const inp = e.target.closest('.cell'); if (!inp) return;
+  e.preventDefault();
+  const tr = inp.closest('tr'), i = +tr.dataset.i;
+  if (inp.dataset.f === 'v'){ tr.querySelector('[data-f="ph"]').focus(); return; }
+  if (i === state.rows.length - 1) addRow(true);
+  else tbody.querySelector(`tr[data-i="${i+1}"] [data-f="v"]`).focus();
+});
+
+function addRow(focus){
+  state.rows.push({v:'', ph:''});
+  renderTable();
+  if (focus){
+    const last = tbody.querySelector('tr:last-child [data-f="v"]');
+    last.focus(); last.scrollIntoView({block:'nearest'});
+  }
+}
+
+/* ================= Atualização ================= */
+let _t = null;
+function scheduleUpdate(){ clearTimeout(_t); _t = setTimeout(update, 120); }
+
+function update(){
+  const res = compute();
+
+  // células de derivadas
+  const byRow = {};
+  res.d1.forEach(p => { (byRow[p.row] ||= {}).d1 = p; });
+  res.d2.forEach(p => { (byRow[p.row] ||= {}).d2 = p; });
+  let eqRow = -1;
+  if (res.eq){
+    for (let k=0; k<res.pts.length-1; k++){
+      if (res.pts[k].v <= res.eq.v && res.pts[k+1].v >= res.eq.v){ eqRow = res.pts[k+1].i; break; }
+    }
+  }
+  $$('#tbody tr').forEach(tr=>{
+    const i = +tr.dataset.i, o = byRow[i] || {};
+    const cVm = tr.querySelector('[data-c="vm"]'), c1 = tr.querySelector('[data-c="d1"]'), c2 = tr.querySelector('[data-c="d2"]');
+    cVm.textContent = o.d1 ? fmt(o.d1.vm, 3) : '';
+    tr.querySelector('[data-c="vm2"]').textContent = o.d2 ? fmt(o.d2.vm, 3) : '';
+    c1.textContent  = o.d1 ? fmt(o.d1.val, 3) : '';
+    c2.textContent  = o.d2 ? fmt(o.d2.val, 3) : '';
+    c1.classList.toggle('neg', !!(o.d1 && o.d1.val < 0));
+    c2.classList.toggle('neg', !!(o.d2 && o.d2.val < 0));
+    tr.classList.toggle('eq', i === eqRow);
+    tr.querySelectorAll('.cell').forEach(inp=>{
+      const val = inp.value.trim();
+      inp.classList.toggle('bad', val !== '' && !Number.isFinite(num(val)));
+    });
+  });
+
+  // KPIs
+  const n = res.pts.length;
+  $('#k-n').textContent = n;
+  $('#points-label').textContent = `${n} ponto${n===1?'':'s'}`;
+  const cB = num(state.meta.cBase), vA = num(state.meta.vAmostra);
+  let est = num(state.meta.estequiometria); if (!Number.isFinite(est) || est <= 0) est = 1;
+
+  if (res.eq){
+    const cAc = (Number.isFinite(cB) && Number.isFinite(vA) && vA > 0) ? cB * res.eq.v * est / vA : NaN;
+    $('#k-veq').textContent = fmt(res.eq.v, 2);
+    $('#k-ph').textContent  = fmt(res.eq.ph, 2);
+    $('#k-cac').textContent = fmt(cAc, 4);
+    $('#formula').innerHTML = Number.isFinite(cAc)
+      ? `C<sub>ácido</sub> = (${fmt(cB,3)} × ${fmt(res.eq.v,2)}${est!==1?' × '+fmt(est,2):''}) / ${fmt(vA,1)} = <b>${fmt(cAc,4)} mol/L</b>`
+      : `C<sub>ácido</sub> = (C<sub>base</sub> × V<sub>eq</sub>) / V<sub>amostra</sub> — preencha C<sub>base</sub> e V<sub>amostra</sub>`;
+    const m = res.eq.method;
+    $('#detect').textContent =
+      m === 'multi'  ? `${res.eq.n} cruzamentos da 2ª derivada detectados; selecionado o mais acentuado em ${fmt(res.eq.v,2)} mL.` :
+      m === 'single' ? `Ponto de equivalência pelo cruzamento da 2ª derivada em ${fmt(res.eq.v,2)} mL.` :
+                       `A 2ª derivada não cruza zero; usado o máximo da 1ª derivada em ${fmt(res.eq.v,2)} mL.`;
+  } else {
+    $('#k-veq').textContent = '—'; $('#k-ph').textContent = '—'; $('#k-cac').textContent = '—';
+    $('#formula').innerHTML = 'C<sub>ácido</sub> = (C<sub>base</sub> × V<sub>eq</sub>) / V<sub>amostra</sub>';
+    $('#detect').textContent = n < 4 ? 'Insira pelo menos 4 pontos para determinar o ponto de equivalência.' : '';
+  }
+
+  const warns = [];
+  if (res.naoCrescente) warns.push('Há volumes repetidos ou fora de ordem — use “Ordenar” ou corrija os valores.');
+  if ($$('.cell.bad').length) warns.push('Há células com valores inválidos (destacadas em vermelho).');
+  $('#warn').textContent = warns.join(' ');
+
+  updateCharts(res);
+  persist();
+}
+
+/* ================= Gráficos ================= */
+const charts = {};
+const COLORS = {curve:'#2a9d8f', d1:'#7b5cd6', d2:'#e08a1e', eq:'#e4572e'};
+
+function mkChart(id, yLabel, color){
+  const el = document.getElementById(id);
+  if (!el || typeof Chart === 'undefined') return null;
+  return new Chart(el, {
+    type:'scatter',
+    data:{datasets:[
+      {label:yLabel, data:[], showLine:true, borderColor:color, backgroundColor:color, borderWidth:2, pointRadius:2.5, pointHoverRadius:5, tension:0},
+      {label:'V eq', data:[], showLine:true, borderColor:COLORS.eq, borderDash:[6,4], borderWidth:1.5, pointRadius:0},
+      {label:'Ponto de equivalência', data:[], borderColor:'#fff', backgroundColor:COLORS.eq, borderWidth:2, pointRadius:6, pointHoverRadius:8}
+    ]},
+    options:{
+      responsive:true, maintainAspectRatio:false, animation:false,
+      interaction:{mode:'nearest', intersect:false},
+      plugins:{
+        legend:{display:false},
+        tooltip:{filter: c => c.datasetIndex !== 1,
+          callbacks:{label: c => `V = ${fmt(c.parsed.x,2)} mL  •  ${yLabel} = ${fmt(c.parsed.y,3)}`}}
+      },
+      scales:{
+        x:{type:'linear', title:{display:true, text:'Volume do titulante (mL)'}, grid:{color:'#edf1f7'}},
+        y:{title:{display:true, text:yLabel},
+           grid:{color: ctx => (ctx.tick && ctx.tick.value === 0) ? '#9aa6b8' : '#edf1f7',
+                 lineWidth: ctx => (ctx.tick && ctx.tick.value === 0) ? 1.5 : 1}}
+      }
+    }
+  });
+}
+
+function setSeries(ch, pts, eq, eqY){
+  if (!ch) return;
+  ch.data.datasets[0].data = pts;
+  if (eq && pts.length){
+    const ys = pts.map(p=>p.y);
+    const lo = Math.min(...ys), hi = Math.max(...ys);
+    ch.data.datasets[1].data = [{x:eq.v, y:lo}, {x:eq.v, y:hi}];
+    ch.data.datasets[2].data = Number.isFinite(eqY) ? [{x:eq.v, y:eqY}] : [];
+  } else {
+    ch.data.datasets[1].data = []; ch.data.datasets[2].data = [];
+  }
+  ch.update('none');
+}
+
+function updateCharts(res){
+  if (!charts.curve){
+    charts.curve = mkChart('ch-curve','pH',COLORS.curve);
+    charts.d1 = mkChart('ch-d1','ΔpH/ΔV',COLORS.d1);
+    charts.d2 = mkChart('ch-d2','Δ²pH/ΔV²',COLORS.d2);
+  }
+  const sortedPts = res.pts.slice().sort((a,b)=>a.v-b.v);
+  setSeries(charts.curve, sortedPts.map(p=>({x:p.v, y:p.ph})), res.eq, res.eq && res.eq.ph);
+  setSeries(charts.d1, res.f1.map(p=>({x:p.vm, y:p.val})), res.eq, res.eq && res.eq.d1);
+  setSeries(charts.d2, res.f2.map(p=>({x:p.vm, y:p.val})), res.eq, 0);
+}
+
+$$('.tab').forEach(t=>t.addEventListener('click', ()=>{
+  const k = t.dataset.tab;
+  $$('.tab').forEach(x=>x.classList.toggle('active', x===t));
+  $$('.chart-panel').forEach(p=>p.classList.toggle('active', p.dataset.panel===k));
+  Object.values(charts).forEach(c=>c && c.resize());
+}));
+
+/* ================= Metadados ================= */
+function renderMeta(){
+  $$('[data-meta]').forEach(el=>{ el.value = state.meta[el.dataset.meta] ?? ''; });
+}
+$$('[data-meta]').forEach(el=>el.addEventListener('input', ()=>{
+  state.meta[el.dataset.meta] = el.value; scheduleUpdate();
+}));
+
+/* ================= Persistência local ================= */
+function persist(){
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e){}
+}
+function restore(){
+  try {
+    const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (s && s.meta && Array.isArray(s.rows)){ state = {meta:{...novoEstado().meta, ...s.meta}, rows:s.rows}; return true; }
+  } catch(e){}
+  return false;
+}
+
+/* ================= Arquivos ================= */
+function nomeBase(){
+  const t = (state.meta.titulo || 'titulacao').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+            .replace(/[^\w-]+/g,'_').replace(/^_+|_+$/g,'').slice(0,50) || 'titulacao';
+  return `${t}_${state.meta.data || hoje()}`;
+}
+
+async function baixar(conteudo, nome, mime, ext){
+  const blob = new Blob([conteudo], {type:mime});
+  if (window.showSaveFilePicker){
+    try {
+      const h = await window.showSaveFilePicker({suggestedName:nome, types:[{description:ext.toUpperCase(), accept:{[mime]:['.'+ext]}}]});
+      const w = await h.createWritable(); await w.write(blob); await w.close();
+      toast(`Arquivo salvo: ${h.name}`); return;
+    } catch(e){ if (e && e.name === 'AbortError') return; }
+  }
+  // iPhone e Android: a folha de compartilhamento é mais confiável com o app instalado
+  if (navigator.canShare && navigator.maxTouchPoints > 0){
+    try {
+      const arq = new File([blob], nome, {type:mime});
+      if (navigator.canShare({files:[arq]})){
+        await navigator.share({files:[arq], title:nome});
+        return;
+      }
+    } catch(e){ if (e && e.name === 'AbortError') return; }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = nome;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 1000);
+  toast(`Arquivo baixado: ${nome}`);
+}
+
+function salvarJSON(){
+  const res = compute();
+  const cB = num(state.meta.cBase), vA = num(state.meta.vAmostra);
+  let est = num(state.meta.estequiometria); if (!Number.isFinite(est) || est <= 0) est = 1;
+  const obj = {
+    formato:'titulacao-potenciometrica', versao:2, salvoEm:new Date().toISOString(),
+    experimento:{
+      titulo:state.meta.titulo, data:state.meta.data, observacoes:state.meta.obs,
+      concentracaoBase_molL:num(state.meta.cBase), volumeAmostra_mL:num(state.meta.vAmostra),
+      proporcaoAcidoBase:est
+    },
+    dados: res.pts.map(p=>({volume_mL:p.v, pH:p.ph})),
+    resultados: res.eq ? {
+      volumeEquivalencia_mL:+res.eq.v.toFixed(4), pHEquivalencia:+res.eq.ph.toFixed(3),
+      concentracaoAcido_molL: (Number.isFinite(cB)&&Number.isFinite(vA)&&vA>0) ? +(cB*res.eq.v*est/vA).toFixed(5) : null
+    } : null
+  };
+  baixar(JSON.stringify(obj, null, 2), nomeBase()+'.json', 'application/json', 'json');
+}
+
+function exportarCSV(){
+  const res = compute();
+  const byRow = {};
+  res.d1.forEach(p => { (byRow[p.row] ||= {}).d1 = p; });
+  res.d2.forEach(p => { (byRow[p.row] ||= {}).d2 = p; });
+  const c = (x,d) => Number.isFinite(x) ? x.toFixed(d).replace('.', ',') : '';
+  const linhas = [];
+  linhas.push(`Amostra;${(state.meta.titulo||'').replace(/;/g,',')}`);
+  linhas.push(`Data;${state.meta.data||''}`);
+  linhas.push(`Concentração da base (mol/L);${c(num(state.meta.cBase),4)}`);
+  linhas.push(`Volume da amostra (mL);${c(num(state.meta.vAmostra),2)}`);
+  if (res.eq) linhas.push(`Volume de equivalência (mL);${c(res.eq.v,3)}`, `pH no ponto de equivalência;${c(res.eq.ph,2)}`);
+  linhas.push('');
+  linhas.push('Volume (mL);pH;V médio 1ª der. (mL);dpH/dV;V médio 2ª der. (mL);d2pH/dV2');
+  res.pts.forEach(p=>{
+    const o = byRow[p.i] || {};
+    linhas.push([c(p.v,2), c(p.ph,2), o.d1?c(o.d1.vm,3):'', o.d1?c(o.d1.val,4):'', o.d2?c(o.d2.vm,3):'', o.d2?c(o.d2.val,4):''].join(';'));
+  });
+  baixar('\ufeff' + linhas.join('\r\n'), nomeBase()+'.csv', 'text/csv', 'csv');
+}
+
+function parseCSV(txt){
+  const out = [];
+  txt.replace(/^\ufeff/,'').split(/\r?\n/).forEach(l=>{
+    l = l.trim(); if (!l) return;
+    let parts;
+    if (l.includes(';')) parts = l.split(';');
+    else if (l.includes('\t')) parts = l.split('\t');
+    else parts = l.split(',');
+    if (parts.length < 2) return;
+    const v = num(parts[0]), ph = num(parts[1]);
+    if (Number.isFinite(v) && Number.isFinite(ph)) out.push({v:toInput(v,2), ph:toInput(ph,2)});
+  });
+  return out;
+}
+
+function abrirArquivo(file){
+  const reader = new FileReader();
+  reader.onload = () => {
+    const txt = String(reader.result);
+    try {
+      if (/\.json$/i.test(file.name) || txt.trim().startsWith('{')){
+        const o = JSON.parse(txt);
+        const dados = o.dados || o.data || [];
+        if (!Array.isArray(dados)) throw new Error('sem dados');
+        const e = o.experimento || {};
+        state = novoEstado();
+        state.meta.titulo = e.titulo || '';
+        state.meta.data = e.data || state.meta.data;
+        state.meta.obs = e.observacoes || '';
+        if (Number.isFinite(e.concentracaoBase_molL)) state.meta.cBase = toInput(e.concentracaoBase_molL,3);
+        if (Number.isFinite(e.volumeAmostra_mL)) state.meta.vAmostra = toInput(e.volumeAmostra_mL,1);
+        if (Number.isFinite(e.proporcaoAcidoBase)) state.meta.estequiometria = String(e.proporcaoAcidoBase).replace('.',',');
+        state.rows = dados.map(d=>({
+          v: toInput(num(d.volume_mL ?? d.volume), 2),
+          ph: toInput(num(d.pH ?? d.ph), 2)
+        }));
+      } else {
+        const rows = parseCSV(txt);
+        if (!rows.length) throw new Error('vazio');
+        state.rows = rows;
+        if (!state.meta.titulo) state.meta.titulo = file.name.replace(/\.[^.]+$/,'');
+      }
+      renderMeta(); renderTable();
+      toast(`Aberto: ${file.name} (${state.rows.length} linhas)`);
+    } catch(err){
+      toast('Não foi possível ler o arquivo. Use um .json salvo por este app ou um CSV "volume;pH".');
+    }
+  };
+  reader.readAsText(file);
+}
+
+/* ================= Botões ================= */
+$('#btn-add').addEventListener('click', ()=>addRow(true));
+$('#btn-sort').addEventListener('click', ()=>{
+  state.rows.sort((a,b)=>{
+    const va = num(a.v), vb = num(b.v);
+    if (!Number.isFinite(va)) return 1; if (!Number.isFinite(vb)) return -1;
+    return va - vb;
+  });
+  renderTable(); toast('Linhas ordenadas por volume');
+});
+$('#btn-exemplo').addEventListener('click', ()=>{
+  if (state.rows.some(r=>r.v||r.ph) && !confirm('Substituir os dados atuais pelos dados de exemplo?')) return;
+  carregarExemplo(); toast('Dados de exemplo carregados');
+});
+$('#btn-limpar').addEventListener('click', ()=>{
+  if (!confirm('Apagar todas as linhas da tabela?')) return;
+  state.rows = Array.from({length:5}, ()=>({v:'',ph:''})); renderTable();
+});
+$('#btn-novo').addEventListener('click', ()=>{
+  if (state.rows.some(r=>r.v||r.ph) && !confirm('Começar um novo experimento? Salve antes se quiser manter os dados atuais.')) return;
+  state = novoEstado(); state.rows = Array.from({length:5}, ()=>({v:'',ph:''}));
+  renderMeta(); renderTable();
+});
+$('#btn-salvar').addEventListener('click', salvarJSON);
+$('#btn-csv').addEventListener('click', exportarCSV);
+$('#btn-abrir').addEventListener('click', ()=>$('#file-input').click());
+$('#file-input').addEventListener('change', e=>{
+  const f = e.target.files[0]; if (f) abrirArquivo(f); e.target.value = '';
+});
+document.addEventListener('keydown', e=>{
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's'){ e.preventDefault(); if (!bloqueado) salvarJSON(); }
+});
+// arrastar e soltar arquivo na página
+document.addEventListener('dragover', e=>e.preventDefault());
+document.addEventListener('drop', e=>{
+  e.preventDefault(); if (bloqueado) return; const f = e.dataTransfer.files[0]; if (f) abrirArquivo(f);
+});
+
+function carregarExemplo(){
+  state.meta.titulo = state.meta.titulo || 'Exemplo – ácido forte × base forte';
+  state.rows = EXEMPLO.map(([v,ph])=>({v:toInput(v,2), ph:toInput(ph,2)}));
+  renderMeta(); renderTable();
+}
+
+/* Distribuição livre: sem trava de validade. */
+let bloqueado = false;
+
+/* ================= Início ================= */
+function init(){
+  if (!restore() || !state.rows.length){ state = novoEstado(); carregarExemplo(); }
+  else { renderMeta(); renderTable(); }
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  }
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+</script>
+</body>
+</html>
