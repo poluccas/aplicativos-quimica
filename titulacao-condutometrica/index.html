@@ -22,6 +22,10 @@ button,input,textarea,select{font:inherit;color:inherit}
 /* ---------- Topo ---------- */
 .topbar{background:linear-gradient(135deg,var(--brand-2),var(--brand));color:#fff;padding:18px 16px;padding-top:max(18px,env(safe-area-inset-top))}
 .topbar-inner{max-width:1400px;margin:0 auto;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logo-box{background:#fff;border-radius:10px;padding:5px 9px;display:flex;align-items:center;flex:none}
+.logo-box img{display:block;height:62px;width:auto;max-width:170px;object-fit:contain}
+.brand .autor{opacity:.75;font-size:.75rem;font-weight:500;margin-top:1px}
 .brand h1{font-size:1.35rem;font-weight:700;letter-spacing:-.01em}
 .brand p{opacity:.8;font-size:.9rem}
 .file-actions{display:flex;gap:8px;flex-wrap:wrap}
@@ -127,6 +131,7 @@ details.info li{margin-bottom:6px}
 
 @media (max-width:520px){
   .brand h1{font-size:1.15rem}
+  .logo-box img{height:56px;max-width:104px}
   .file-actions{width:100%;display:grid;grid-template-columns:repeat(4,1fr)}
   .tb-btn{justify-content:center;padding:9px 6px;font-size:.8rem;flex-direction:column;gap:3px}
   .card{padding:14px}
@@ -153,14 +158,17 @@ details.info li{margin-bottom:6px}
 </style>
 </head>
 <body>
-<header class="uq-barra"><a class="uq-voltar" href="../" title="Ver todos os aplicativos">&larr; Todos os apps</a><div class="uq-id"><span>Prof. Dr. Pedro O. Luccas &middot; UNIFAL-MG</span><img src="../assets/logo-unifal.png" alt="UNIFAL-MG"></div></header>
+<header class="uq-barra"><a class="uq-voltar" href="../" title="Ver todos os aplicativos">&larr; Todos os apps</a><div class="uq-id"><span>Prof. Dr. Pedro O. Luccas &middot; UNIFAL-MG</span></div></header>
 
 <header class="topbar">
   <div class="topbar-inner">
     <div class="brand">
-      <h1>Titulação Condutométrica</h1>
-      <p>Regressão linear por segmentos e ponto de equivalência</p>
-      <p style="opacity:.75;font-size:.75rem;font-weight:500">Prof. Dr. Pedro O. Luccas</p>
+      <div class="logo-box"><img src="../assets/logo-unifal.png" alt="UNIFAL-MG" onerror="this.parentNode.hidden=true"></div>
+      <div>
+        <h1>Titulação Condutométrica</h1>
+        <p>Regressão linear por segmentos e ponto de equivalência</p>
+        <p class="autor">Prof. Dr. Pedro O. Luccas</p>
+      </div>
     </div>
     <div class="file-actions">
       <button class="tb-btn" id="btn-novo" title="Começar um novo experimento">
@@ -196,10 +204,10 @@ details.info li{margin-bottom:6px}
             <option>μS/cm</option><option>mS/cm</option><option>S/m</option>
           </select>
         </label>
-        <label class="field">C<sub>base</sub> (mol/L)
+        <label class="field"><span>C<sub>base</sub> (mol/L)</span>
           <input data-meta="cBase" inputmode="decimal" placeholder="0,100">
         </label>
-        <label class="field">V<sub>amostra</sub> (mL)
+        <label class="field"><span>V<sub>amostra</sub> (mL)</span>
           <input data-meta="vAmostra" inputmode="decimal" placeholder="25,0">
         </label>
         <label class="field full">Observações

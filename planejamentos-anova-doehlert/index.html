@@ -70,13 +70,41 @@
 @media (max-width:480px){.uq-id span{display:none}}
 @media print{.uq-barra{display:none}}
 </style>
+<style id="uq-cab-css">
+/* Cabeçalho padrão dos aplicativos (mesmo da Titulação Potenciométrica) */
+.uq-cab{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;padding:18px 16px;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;line-height:1.35}
+.uq-cab *{box-sizing:border-box}
+.uq-cab-in{max-width:1400px;margin:0 auto;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.uq-marca{display:flex;align-items:center;gap:12px;min-width:0}
+.uq-logo{background:#fff;border-radius:10px;padding:5px 9px;display:flex;align-items:center;flex:none}
+.uq-logo img{display:block;height:62px;width:auto;max-width:170px;object-fit:contain}
+.uq-marca h1{font-size:1.35rem;font-weight:700;letter-spacing:-.01em;margin:0;color:#fff;text-align:left}
+.uq-marca p{opacity:.8;font-size:.9rem;margin:0;color:#fff;text-align:left}
+.uq-marca .uq-autor{opacity:.75;font-size:.75rem;font-weight:500;margin-top:1px}
+.uq-acoes{display:flex;gap:8px;flex-wrap:wrap}
+.uq-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;padding:9px 14px;border-radius:10px;cursor:pointer;font:600 .9rem "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;transition:background .2s;margin:0;width:auto;min-height:0}
+.uq-btn:hover{background:rgba(255,255,255,.22);color:#fff}
+.uq-btn.primary{background:#fff;color:#2a5298;border-color:#fff}
+.uq-btn.primary:hover{background:#eaf0fb;color:#2a5298}
+.uq-btn svg{width:16px;height:16px}
+@media (max-width:520px){
+  .uq-marca h1{font-size:1.1rem}
+  .uq-logo img{height:56px;max-width:104px}
+  .uq-acoes{width:100%;display:grid;grid-template-columns:repeat(var(--uq-n,3),1fr)}
+  .uq-btn{justify-content:center;padding:9px 6px;font-size:.8rem;flex-direction:column;gap:3px}
+}
+@media print{.uq-cab .uq-acoes{display:none}}
+</style>
 </head>
 <body>
-<header class="uq-barra"><a class="uq-voltar" href="../" title="Ver todos os aplicativos">&larr; Todos os apps</a><div class="uq-id"><span>Prof. Dr. Pedro O. Luccas &middot; UNIFAL-MG</span><img src="../assets/logo-unifal.png" alt="UNIFAL-MG"></div></header>
+<header class="uq-barra"><a class="uq-voltar" href="../" title="Ver todos os aplicativos">&larr; Todos os apps</a><div class="uq-id"><span>Prof. Dr. Pedro O. Luccas &middot; UNIFAL-MG</span></div></header>
+<header class="uq-cab"><div class="uq-cab-in">
+  <div class="uq-marca"><div class="uq-logo"><img src="../assets/logo-unifal.png" alt="UNIFAL-MG" onerror="this.parentNode.hidden=true"></div>
+    <div><h1>Planejamentos, ANOVA e Doehlert</h1><p>Fatoriais, CCD e Doehlert com ANOVA e superfícies de resposta</p><p class="uq-autor">Prof. Dr. Pedro O. Luccas</p></div></div>
+  <div class="uq-acoes" style="--uq-n:3"><button type="button" class="uq-btn" title="Abrir projeto (.json)" onclick="document.getElementById('file-input').click()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Abrir</button><button type="button" class="uq-btn primary" title="Salvar projeto (.json)" onclick="salvarDadosJSON()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg>Salvar</button><button type="button" class="uq-btn" title="Gerar relatório para imprimir ou exportar" onclick="gerarRelatorio()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h6"/></svg>Relatório</button></div>
+</div></header>
 
 <div class="container-fluid py-4 px-4">
-    <h2 class="text-center mb-1 fw-bold" style="color:#1e3c72">Calculadora de Planejamentos, ANOVA & Doehlert</h2>
-    <p class="text-center text-muted small mb-4">Prof. Dr. Pedro O. Luccas</p>
 
     <div class="row">
         <div class="col-lg-4 col-md-5">
