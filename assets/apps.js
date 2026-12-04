@@ -11,7 +11,7 @@
     area       categoria curta (ex.: "Eletroanalítica", "Quimiometria")
     destaques  etiquetas curtas (opcional)
     icone      potenciometria | condutometria | curva | superficie | generico
-    cor        azul | verde | roxo | laranja | vermelho
+    cor        azul (todos seguem a identidade visual)
     atualizado data da última versão (AAAA-MM-DD)
 */
 window.APPS = [
@@ -32,7 +32,7 @@ window.APPS = [
     area: "Eletroanalítica",
     destaques: ["1 ou 2 pontos de equivalência", "Exporta CSV"],
     icone: "condutometria",
-    cor: "verde",
+    cor: "azul",
     atualizado: "2026-12-04"
   },
   {
@@ -42,7 +42,7 @@ window.APPS = [
     area: "Calibração",
     destaques: ["Regressão linear"],
     icone: "curva",
-    cor: "laranja",
+    cor: "azul",
     atualizado: "2026-12-04"
   },
   {
@@ -52,7 +52,7 @@ window.APPS = [
     area: "Quimiometria",
     destaques: ["Superfícies 3D", "Relatório"],
     icone: "superficie",
-    cor: "roxo",
+    cor: "azul",
     atualizado: "2026-12-04"
   }
 ];

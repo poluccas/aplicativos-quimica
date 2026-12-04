@@ -1,8 +1,9 @@
 /* Mantém o app disponível sem internet. Com internet, sempre busca a versão mais nova. */
-const CACHE = 'titulacao-v3';
+const CACHE = 'titulacao-v4';
 const ARQUIVOS = [
   './', 'index.html', 'manifest.webmanifest', 'vendor/chart.umd.js', 'logo-unifal.png',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
+  '../assets/identidade.css'
 ];
 const ESPERA_MS = 3000;
 

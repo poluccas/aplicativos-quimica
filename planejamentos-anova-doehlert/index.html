@@ -58,45 +58,9 @@
             .tab-content table.table { display: block; overflow-x: auto; }
         }
     </style>
-<style id="uq-barra-css">
-/* Barra padrão dos aplicativos (UNIFAL-MG · Prof. Dr. Pedro O. Luccas) */
-.uq-barra{display:flex;align-items:center;gap:12px;background:#14284b;color:#fff;padding:8px 16px;padding-top:calc(8px + env(safe-area-inset-top));font:600 14px/1.3 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;margin:0}
-.uq-barra a{color:#fff;text-decoration:none}
-.uq-voltar{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;border-radius:8px;background:rgba(255,255,255,.12);white-space:nowrap}
-.uq-voltar:hover{background:rgba(255,255,255,.22)}
-.uq-id{margin-left:auto;display:flex;align-items:center;gap:10px;min-width:0}
-.uq-id span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.9;font-weight:500}
-.uq-id img{height:30px;width:auto;background:#fff;border-radius:6px;padding:2px;display:block}
-@media (max-width:480px){.uq-id span{display:none}}
-@media print{.uq-barra{display:none}}
-</style>
-<style id="uq-cab-css">
-/* Cabeçalho padrão dos aplicativos (mesmo da Titulação Potenciométrica) */
-.uq-cab{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;padding:18px 16px;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;line-height:1.35}
-.uq-cab *{box-sizing:border-box}
-.uq-cab-in{max-width:1400px;margin:0 auto;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.uq-marca{display:flex;align-items:center;gap:12px;min-width:0}
-.uq-logo{background:#fff;border-radius:10px;padding:5px 9px;display:flex;align-items:center;flex:none}
-.uq-logo img{display:block;height:62px;width:auto;max-width:170px;object-fit:contain}
-.uq-marca h1{font-size:1.35rem;font-weight:700;letter-spacing:-.01em;margin:0;color:#fff;text-align:left}
-.uq-marca p{opacity:.8;font-size:.9rem;margin:0;color:#fff;text-align:left}
-.uq-marca .uq-autor{opacity:.75;font-size:.75rem;font-weight:500;margin-top:1px}
-.uq-acoes{display:flex;gap:8px;flex-wrap:wrap}
-.uq-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;padding:9px 14px;border-radius:10px;cursor:pointer;font:600 .9rem "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;transition:background .2s;margin:0;width:auto;min-height:0}
-.uq-btn:hover{background:rgba(255,255,255,.22);color:#fff}
-.uq-btn.primary{background:#fff;color:#2a5298;border-color:#fff}
-.uq-btn.primary:hover{background:#eaf0fb;color:#2a5298}
-.uq-btn svg{width:16px;height:16px}
-@media (max-width:520px){
-  .uq-marca h1{font-size:1.1rem}
-  .uq-logo img{height:56px;max-width:104px}
-  .uq-acoes{width:100%;display:grid;grid-template-columns:repeat(var(--uq-n,3),1fr)}
-  .uq-btn{justify-content:center;padding:9px 6px;font-size:.8rem;flex-direction:column;gap:3px}
-}
-@media print{.uq-cab .uq-acoes{display:none}}
-</style>
+<link rel="stylesheet" href="../assets/identidade.css">
 </head>
-<body>
+<body class="idv-plan">
 <header class="uq-barra"><a class="uq-voltar" href="../" title="Ver todos os aplicativos">&larr; Todos os apps</a><div class="uq-id"><span>Prof. Dr. Pedro O. Luccas &middot; UNIFAL-MG</span></div></header>
 <header class="uq-cab"><div class="uq-cab-in">
   <div class="uq-marca"><div class="uq-logo"><img src="../assets/logo-unifal.png" alt="UNIFAL-MG" onerror="this.parentNode.hidden=true"></div>

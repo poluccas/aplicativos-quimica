@@ -1,13 +1,13 @@
 /* Identidade visual do site — Aplicativos de Química Analítica (Prof. Dr. Pedro O. Luccas) */
 :root{
-  --marinho:#14284b; --azul:#1e3c72; --azul-2:#2a5298; --ceu:#e8eef9;
-  --tinta:#1b2430; --suave:#5d6b7e; --linha:#e2e8f0; --fundo:#f6f8fb; --branco:#fff;
-  --c-azul:#2a5298; --c-verde:#0f8a6d; --c-roxo:#6741d9; --c-laranja:#d9480f; --c-vermelho:#c92a2a;
-  --raio:18px; --sombra:0 1px 2px rgba(20,40,75,.06),0 8px 24px rgba(20,40,75,.08);
+  /* Valores vêm de identidade.css (arquivo único da identidade visual) */
+  --marinho:var(--idv-marinho); --azul:var(--idv-azul-escuro); --azul-2:var(--idv-azul); --ceu:var(--idv-azul-claro);
+  --tinta:var(--idv-texto); --suave:var(--idv-texto-suave); --linha:var(--idv-linha); --fundo:var(--idv-fundo); --branco:var(--idv-cartao);
+  --raio:var(--idv-raio); --sombra:var(--idv-sombra);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
-body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--tinta);background:var(--fundo);line-height:1.55;-webkit-text-size-adjust:100%}
+body{font-family:var(--idv-fonte);color:var(--tinta);background:var(--fundo);line-height:1.55;-webkit-text-size-adjust:100%}
 a{color:var(--azul-2)}
 img{max-width:100%}
 .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
@@ -87,11 +87,9 @@ img{max-width:100%}
 .card-acoes .btn-primario{flex:1;background:var(--cor)}
 .card-acoes .btn-primario:hover{filter:brightness(1.08)}
 
-.cor-azul{--cor:var(--c-azul);--cor-fundo:#e7eefb}
-.cor-verde{--cor:var(--c-verde);--cor-fundo:#e3f5ef}
-.cor-roxo{--cor:var(--c-roxo);--cor-fundo:#efeafd}
-.cor-laranja{--cor:var(--c-laranja);--cor-fundo:#fdece4}
-.cor-vermelho{--cor:var(--c-vermelho);--cor-fundo:#fde8e8}
+/* Todos os cartões seguem a mesma identidade (gradiente azul dos apps) */
+.cor-azul,.cor-verde,.cor-roxo,.cor-laranja,.cor-vermelho{--cor:var(--idv-azul);--cor-fundo:var(--idv-azul-claro)}
+.card-arte{background:var(--idv-gradiente)}
 
 /* Faixa de informações */
 .faixa{background:#fff;border-top:1px solid var(--linha);border-bottom:1px solid var(--linha)}
@@ -114,7 +112,7 @@ img{max-width:100%}
 .tabela .sub{display:block;color:var(--suave);font-size:.84rem}
 .tabela code{font-size:.85rem;background:var(--fundo);padding:2px 7px;border-radius:6px}
 .tabela .col-acoes a{font-weight:700;text-decoration:none}
-.mini{display:grid;place-items:center;width:46px;height:34px;border-radius:9px;background:var(--cor)}
+.mini{display:grid;place-items:center;width:46px;height:34px;border-radius:9px;background:var(--idv-gradiente)}
 .mini svg{width:40px;height:28px}
 .mini .ax{stroke:rgba(255,255,255,.5);stroke-width:3;fill:none}
 .mini .ln{stroke:#fff;stroke-width:5;fill:none;stroke-linecap:round}

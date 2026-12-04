@@ -31,3 +31,8 @@ assets/site.css     cores e visual
 - **Pelo GitHub Desktop:** escreva um resumo da mudança, clique em **Commit to main** e depois em **Push origin**.
 
 O site atualiza sozinho em cerca de 1 minuto.
+
+## Identidade visual
+
+Todas as páginas e todos os apps carregam `assets/identidade.css`. Para trocar uma cor em tudo, mude o valor lá (ex.: `--idv-azul`).
+Um app novo deve seguir o mesmo padrão: copie de um app existente a barra `uq-barra`, o cabeçalho (logo UNIFAL, título, autor e botões) e a linha `<link rel="stylesheet" href="../assets/identidade.css">`.
