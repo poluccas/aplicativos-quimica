@@ -32,6 +32,12 @@ assets/site.css     cores e visual
 
 O site atualiza sozinho em cerca de 1 minuto.
 
+## Download de cada app
+
+Cada app tem um botão de download (ícone ⤓ no cartão e **Baixar** na página do repositório).
+O site monta na hora um arquivo único (`<pasta>.html`) com o estilo, o logo e as bibliotecas dos gráficos já dentro, para abrir com dois cliques e sem internet.
+Não há nada para gerar: ao trocar o `index.html` de um app, o download já sai com a versão nova.
+
 ## Identidade visual
 
 Todas as páginas e todos os apps carregam `assets/identidade.css`. Para trocar uma cor em tudo, mude o valor lá (ex.: `--idv-azul`).

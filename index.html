@@ -55,9 +55,14 @@
       <div class="secao-titulo">
         <div>
           <h2>Aplicativos</h2>
-          <p><span class="contador" id="total-apps"></span> ferramentas disponíveis, todas com uso livre.</p>
+          <p><span class="contador" id="total-apps"></span> ferramentas disponíveis, todas com uso livre. Abra no navegador ou baixe para usar sem internet.</p>
         </div>
+        <label class="busca">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+          <input id="busca" type="search" placeholder="Buscar aplicativo" aria-label="Buscar aplicativo" autocomplete="off">
+        </label>
       </div>
+      <div class="filtros" id="filtros" role="group" aria-label="Filtrar por área"></div>
       <div class="grade" id="grade-apps"></div>
     </div>
   </section>
@@ -67,6 +72,10 @@
       <div class="pilar">
         <h3><span>⚡</span>Direto no navegador</h3>
         <p>Nada para instalar. Funciona no Chrome, Edge, Firefox e Safari, inclusive no celular.</p>
+      </div>
+      <div class="pilar">
+        <h3><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span>Baixe e use sem internet</h3>
+        <p>O botão de download de cada app salva um arquivo único. Abra com dois cliques, mesmo sem conexão.</p>
       </div>
       <div class="pilar">
         <h3><span>📲</span>Na tela inicial</h3>
