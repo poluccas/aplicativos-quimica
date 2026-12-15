@@ -248,12 +248,32 @@
 
                     <div class="tab-pane fade" id="pareto-tab">
                         <div class="legenda-x-container">
+                            <label for="pareto-modo">Tipo de gráfico:</label>
+                            <select id="pareto-modo" class="form-select form-select-sm" style="width:auto" onchange="redesenharPareto()">
+                                <option value="bruto">Efeitos (valor do efeito)</option>
+                                <option value="padronizado">Efeitos padronizados (t = efeito/erro padrão, estilo Statistica)</option>
+                            </select>
+                            <span id="pareto-pad-opcoes" style="display:none; gap:10px; align-items:center; flex-wrap:wrap;">
+                                <label for="pareto-erro">Erro usado:</label>
+                                <select id="pareto-erro" class="form-select form-select-sm" style="width:auto" onchange="redesenharPareto()">
+                                    <option value="puro">Erro puro (réplicas)</option>
+                                    <option value="residuo">Resíduo do modelo</option>
+                                </select>
+                                <label for="pareto-ordem">Interações:</label>
+                                <select id="pareto-ordem" class="form-select form-select-sm" style="width:auto" onchange="redesenharPareto()">
+                                    <option value="2">até 2ª ordem (padrão do Statistica)</option>
+                                    <option value="99">todas as ordens</option>
+                                </select>
+                            </span>
+                        </div>
+                        <div class="legenda-x-container">
                             <label for="legendaX">Título do eixo X:</label>
                             <input type="text" id="legendaX" value="Efeito" onchange="atualizarLegendaX()">
                             <button onclick="atualizarLegendaX()">Atualizar</button>
                             <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" onclick="copiarGraficoComoImagem('pareto-content', event)">📋 Copiar imagem</button>
                         </div>
                         <div id="pareto-content" style="width:100%; min-height:320px;"></div>
+                        <div id="pareto-pad-tabela" class="mt-2"></div>
                     </div>
 
                     <div class="tab-pane fade" id="normal-tab">
@@ -690,8 +710,11 @@ function calcularModelo(X_reais, Y_raw, opts){
         // (que têm coordenadas 0 e não entram na razão de contraste ±1 dos efeitos).
         let nFatorial = 0;
         for(let i=0;i<nEnsaios;i++){ if(!X_reais[i].every(v=>Math.abs(v)<1e-9)) nFatorial++; }
+        // Variância de um efeito = 4·s²/N, com N = nº total de OBSERVAÇÕES fatoriais.
+        // Com duplicatas cada ensaio tem 2 observações (o efeito é calculado com as médias).
         const nPorNivel = nFatorial/2;
-        const S_Efeito = Math.sqrt(2*MQ_ErroPuro/nPorNivel);
+        const nObsPorEnsaio = formatoDuplicata ? 2 : 1;
+        const S_Efeito = Math.sqrt(2*MQ_ErroPuro/(nPorNivel*nObsPorEnsaio));
         const tCrit = tCritico(GL_ErroPuro);
         const margemErro = tCrit*S_Efeito;
         efeitos = {S_Efeito, tCrit, margemErro, GL_ErroPuro};
@@ -755,6 +778,8 @@ let currentEfeitos = {};
 let currentNomesEfeitos = [];
 let currentMargemErro = 0;
 let currentLegendaX = 'Efeito';
+let currentLinhasPareto = [];   // efeitos do Pareto (com as colunas) — usados no Pareto padronizado
+let currentResultadoPareto = null;
 let modoCorSuperficie = 'colorido';
 let paletaCorSuperficie = 'Viridis'; // nome de uma colorscale nativa do Plotly, ou 'personalizado'
 let corPersonalizadaSuperficie = { inicio: '#3b1f73', meio: '#20908c', fim: '#fde725', usarMeio: true }; // usada quando paletaCorSuperficie === 'personalizado'
@@ -1412,15 +1437,17 @@ function renderEfeitos(resultado){
     // completa (coluna "Confundido com") e a aba Confundimento continuam mostrando TODOS os efeitos
     // e a relação de confundimento completa, sem nenhuma alteração.
     let linhasPareto = linhas;
-    if(definingWords.length){
-        const cobertos = new Set();
+    {
+        // Detecta o confundimento pela própria Matriz X (colunas de contraste iguais ou opostas),
+        // o que vale também para matrizes coladas pelo usuário; mantém o efeito de menor ordem.
+        const vistos = new Set();
+        const idxFat = X_reais.map((r,i)=>i).filter(i=>X_reais[i].every(v=>Math.abs(Math.abs(v)-1)<1e-6));
         linhasPareto = [];
         for(const l of linhas){
-            let bits=0; l.cols.forEach(c=>bits|=(1<<c));
-            if(cobertos.has(bits)) continue;
-            linhasPareto.push(l);
-            cobertos.add(bits);
-            definingWords.forEach(w=> cobertos.add(bits^w));
+            const v = idxFat.map(i=>{ let pr=1; l.cols.forEach(c=>pr*=X_reais[i][c]); return pr>0?1:-1; });
+            const chave = (v[0]<0 ? v.map(x=>-x) : v).join(',');
+            if(vistos.has(chave)) continue;
+            vistos.add(chave); linhasPareto.push(l);
         }
     }
 
@@ -1439,6 +1466,8 @@ function renderEfeitos(resultado){
     currentEfeitos = efeitosObj;
     currentNomesEfeitos = linhasPareto.map(l=>l.nome);
     currentMargemErro = margemErro;
+    currentLinhasPareto = linhasPareto.map(l=>({nome:l.nome, cols:l.cols.slice(), valor:l.valor}));
+    currentResultadoPareto = resultado;
     gerarGraficoPareto(efeitosObj, currentNomesEfeitos, margemErro, currentLegendaX);
 }
 
@@ -1493,7 +1522,138 @@ function atualizarLegendaX() {
 // ============================================================================
 // 8. GRÁFICO DE PARETO
 // ============================================================================
+function redesenharPareto(){
+    const modo = document.getElementById('pareto-modo').value;
+    document.getElementById('pareto-pad-opcoes').style.display = modo==='padronizado' ? 'inline-flex' : 'none';
+    if(!Object.keys(currentEfeitos).length) return;
+    limparGraficoPareto();
+    gerarGraficoPareto(currentEfeitos, currentNomesEfeitos, currentMargemErro, currentLegendaX);
+}
+
 function gerarGraficoPareto(efeitos, nomes, valorCritico, legendaX) {
+    const sel = document.getElementById('pareto-modo');
+    const tab = document.getElementById('pareto-pad-tabela');
+    if(sel && sel.value === 'padronizado' && currentLinhasPareto.length && currentResultadoPareto){
+        gerarGraficoParetoPadronizado();
+        return;
+    }
+    if(tab) tab.innerHTML = '';
+    gerarGraficoParetoBruto(efeitos, nomes, valorCritico, legendaX);
+}
+
+// Calcula os efeitos padronizados (t de Student) como o Statistica: ajusta por mínimos quadrados,
+// em TODAS as observações (duplicatas e pontos centrais incluídos), o modelo com média + os efeitos
+// escolhidos (colunas ±1 da Matriz X codificada). Efeito = 2·b; EP(efeito) = 2·√(MQ·(X'X)⁻¹jj);
+// t = efeito/EP. MQ = erro puro (réplicas) ou resíduo deste modelo (inclui falta de ajuste).
+function calcularEfeitosPadronizados(fonteErro, ordemMax){
+    const X = estado.matrizX, Y = estado.matrizY, k = estado.k;
+    const dup = estado.metodoErro !== 'centro';
+    const obsX = [], obsY = [];
+    X.forEach((row,i)=>{
+        const ys = dup ? [Y[i][0], Y[i][1]] : [Y[i][0]];
+        ys.forEach(y=>{ if(isFinite(y)){ obsX.push(row); obsY.push(y); } });
+    });
+    const candidatos = currentLinhasPareto.filter(l=>l.cols.length<=ordemMax);
+    const colTermo = l => obsX.map(r=>l.cols.reduce((pr,c)=>pr*r[c],1));
+    // Entra um termo de cada vez; se ficar linearmente dependente dos anteriores, fica de fora.
+    let termos = [], M = obsX.map(()=>[1]), inv = null;
+    for(const l of candidatos){
+        if(M[0].length + 1 > obsX.length) break;
+        const col = colTermo(l);
+        const Mt = M.map((r,i)=>r.concat([col[i]]));
+        try{
+            const invT = matInvert(matMultiply(matTranspose(Mt), Mt));
+            if(invT.some(r=>r.some(v=>!isFinite(v)))) throw 0;
+            M = Mt; inv = invT; termos.push(l);
+        }catch(e){}
+    }
+    if(!termos.length) return {erro:'Não foi possível montar o modelo com esses efeitos.'};
+    const B = matMultiply(inv, matMultiply(matTranspose(M), obsY));
+    let SQres = 0;
+    M.forEach((r,i)=>{ const pr = r.reduce((s,v,j)=>s+v*B[j],0); SQres += Math.pow(obsY[i]-pr,2); });
+    const GLres = obsX.length - M[0].length;
+    const res = currentResultadoPareto;
+    let MQ, GL, rotuloErro;
+    if(fonteErro==='residuo'){ MQ = GLres>0 ? SQres/GLres : NaN; GL = GLres; rotuloErro = 'MQ Resíduo'; }
+    else { MQ = res.MQ_ErroPuro; GL = res.GL_ErroPuro; rotuloErro = 'MQ Erro Puro'; }
+    if(!(MQ>0) || !(GL>0)){
+        return {erro: fonteErro==='residuo'
+            ? 'Sem graus de liberdade no resíduo para esse modelo (há tantos parâmetros quanto observações). Use o erro puro ou menos interações.'
+            : 'Sem estimativa de erro puro (faltam réplicas ou pontos centrais). Escolha "Resíduo do modelo".'};
+    }
+    const tCrit = tCritico(GL);
+    const efeitos = termos.map((l,idx)=>{
+        const j = idx+1;
+        const efeito = 2*B[j];
+        const ep = 2*Math.sqrt(MQ*inv[j][j]);
+        const t = efeito/ep;
+        const p = 2*(1-tCDF(Math.abs(t), GL));
+        return {nome:l.nome, cols:l.cols, efeito, ep, t, p};
+    });
+    const omitidos = candidatos.length - termos.length;
+    return {efeitos, MQ, GL, tCrit, rotuloErro, omitidos, k};
+}
+
+function rotuloStatistica(cols, nomesX){
+    return cols.length===1 ? `(${cols[0]+1})${nomesX[cols[0]]}` : cols.map(c=>c+1).join('by');
+}
+function fmtBR(v, casas){ return v.toFixed(casas).replace('.', ','); }
+
+function gerarGraficoParetoPadronizado(){
+    const fonte = document.getElementById('pareto-erro').value;
+    const ordemMax = parseInt(document.getElementById('pareto-ordem').value)||2;
+    const r = calcularEfeitosPadronizados(fonte, ordemMax);
+    const tab = document.getElementById('pareto-pad-tabela');
+    const cont = document.getElementById('pareto-content');
+    if(r.erro){ limparGraficoPareto(); cont.style.height='auto'; cont.innerHTML = `<div class="alert alert-warning">${r.erro}</div>`; tab.innerHTML=''; return; }
+
+    const nomesX = estado.nomesX;
+    const ord = r.efeitos.slice().sort((a,b)=>Math.abs(b.t)-Math.abs(a.t));
+    const rotulos = ord.map(e=>rotuloStatistica(e.cols, nomesX));
+    const valores = ord.map(e=>Math.abs(e.t));
+    const textos = ord.map(e=>fmtBR(e.t, 4));
+    const alturaPlot = Math.max(320, rotulos.length*40 + 150);
+    cont.style.height = alturaPlot + 'px';
+    const xmax = Math.max(Math.max(...valores), r.tCrit) * 1.25;
+    const nomeY = estado.nomeY || 'Y';
+    const tituloX = (currentLegendaX && currentLegendaX !== 'Efeito') ? currentLegendaX : 'Estimativa do Efeito Padronizado (Valor Absoluto)';
+
+    const trace = {
+        type:'bar', orientation:'h', x: valores, y: rotulos,
+        marker:{ color: valores.map(()=> '#5aa5f0'), line:{ color:'#1f4fa0', width:1 } },
+        text: textos, textposition:'outside', cliponaxis:false, textfont:{ size:11, color:'#000' },
+        customdata: ord.map(e=>[e.nome, fmtBR(e.efeito,4), fmtBR(e.ep,4), e.p<0.0001?'<0,0001':fmtBR(e.p,4)]),
+        hovertemplate:'%{customdata[0]}<br>t = %{text}<br>Efeito = %{customdata[1]}<br>EP = %{customdata[2]}<br>p = %{customdata[3]}<extra></extra>',
+        width:0.8
+    };
+    const telaEstreita = Math.min(window.innerWidth, screen.width) < 600;
+    const layout = {
+        title:{ text:`Gráfico de Pareto dos Efeitos Padronizados; Variável: ${escapeHtml(nomeY)}<br><span style="font-size:12px">${r.k} fatores em dois níveis; ${r.rotuloErro} = ${fmtBR(r.MQ,5)} (GL = ${r.GL})</span>`, font:{ size:15, color:'#000' } },
+        xaxis:{ title: tituloX, range:[0, xmax], showgrid:false, showline:true, linecolor:'#000', mirror:true, ticks:'outside', zeroline:false, tickfont:{ size:11, color:'#000' } },
+        yaxis:{ automargin:true, showgrid:true, gridcolor:'#e5e5e5', showline:true, linecolor:'#000', mirror:true, ticks:'outside', categoryorder:'array', categoryarray: rotulos.slice().reverse(), tickfont:{ size:12, color:'#000' } },
+        shapes:[{ type:'line', x0:r.tCrit, x1:r.tCrit, yref:'paper', y0:0, y1:1, line:{ color:'#d00000', width:1.5 } }],
+        annotations:[{ x:r.tCrit, y:0, xref:'x', yref:'paper', yanchor:'top', yshift:-34, text:'p=0,05', showarrow:false, font:{ size:12, color:'#000' } }],
+        margin: telaEstreita ? { l:10, r:55, b:80, t:80 } : { l:60, r:90, b:80, t:80 },
+        height: alturaPlot,
+        width: telaEstreita ? undefined : 760,
+        autosize: telaEstreita,
+        paper_bgcolor:'white', plot_bgcolor:'white', font:{ size:11, color:'#000' }
+    };
+    Plotly.react('pareto-content', [trace], layout, { responsive:true });
+
+    let html = `<table class="table table-sm table-bordered" style="max-width:760px"><thead class="table-light"><tr><th>Rótulo</th><th>Efeito</th><th>Estimativa</th><th>Erro padrão</th><th>t(${r.GL})</th><th>p</th></tr></thead><tbody>`;
+    ord.forEach((e,i)=>{
+        const sig = Math.abs(e.t) > r.tCrit;
+        html += `<tr${sig?' class="fw-bold"':''}><td>${escapeHtml(rotulos[i])}</td><td>${escapeHtml(e.nome)}</td><td>${fmtBR(e.efeito,4)}</td><td>${fmtBR(e.ep,4)}</td><td>${fmtBR(e.t,4)}</td><td>${e.p<0.0001?'&lt;0,0001':fmtBR(e.p,4)}</td></tr>`;
+    });
+    html += `</tbody></table><small class="text-muted">t crítico (p = 0,05; ${r.GL} GL) = ${fmtBR(r.tCrit,3)}. Em negrito: efeitos significativos (|t| &gt; t crítico). ` +
+        (fonte==='residuo' ? 'O erro é o resíduo do modelo com os efeitos acima (inclui a falta de ajuste e a curvatura dos pontos centrais). ' : 'O erro é o erro puro, estimado pelas réplicas (duplicatas ou pontos centrais). ') +
+        `Rótulos como no Statistica: (1) = ${escapeHtml(nomesX[0])}, "1by3" = interação entre os fatores 1 e 3.` +
+        (r.omitidos>0 ? ` ${r.omitidos} efeito(s) ficaram de fora por estarem confundidos com outros.` : '') + `</small>`;
+    tab.innerHTML = html;
+}
+
+function gerarGraficoParetoBruto(efeitos, nomes, valorCritico, legendaX) {
     let sorted = nomes.map(nome => ({
         nome,
         valor: efeitos[nome].valor,
