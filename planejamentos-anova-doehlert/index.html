@@ -168,6 +168,25 @@
             </div>
 
             <div class="card p-3">
+                <div id="painel-escala-efeitos" class="legenda-x-container border rounded px-2 py-1 bg-light" style="display:none;">
+                    <label for="pareto-modo">Efeitos exibidos como:</label>
+                    <select id="pareto-modo" class="form-select form-select-sm" style="width:auto" onchange="redesenharEfeitosTodos()" title="Vale para as abas Efeitos, Pareto e Gráfico Normal (e para o relatório)">
+                        <option value="bruto">Valor do efeito</option>
+                        <option value="padronizado">Efeito padronizado (t = efeito/erro padrão, estilo Statistica)</option>
+                    </select>
+                    <span id="pareto-pad-opcoes" style="display:none; gap:10px; align-items:center; flex-wrap:wrap;">
+                        <label for="pareto-erro">Erro usado:</label>
+                        <select id="pareto-erro" class="form-select form-select-sm" style="width:auto" onchange="redesenharEfeitosTodos()">
+                            <option value="puro">Erro puro (réplicas)</option>
+                            <option value="residuo">Resíduo do modelo</option>
+                        </select>
+                        <label for="pareto-ordem">Interações:</label>
+                        <select id="pareto-ordem" class="form-select form-select-sm" style="width:auto" onchange="redesenharEfeitosTodos()">
+                            <option value="2">até 2ª ordem (padrão do Statistica)</option>
+                            <option value="99">todas as ordens</option>
+                        </select>
+                    </span>
+                </div>
                 <ul class="nav nav-tabs" id="myTab" role="tablist">
                     <li class="nav-item"><button class="nav-link active fw-bold" data-bs-toggle="tab" data-bs-target="#coef-tab">Coeficientes</button></li>
                     <li class="nav-item" id="efeitos-tab-btn" style="display: none;"><button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#efeitos-tab">Efeitos</button></li>
@@ -190,7 +209,7 @@
                     <div class="tab-pane fade" id="efeitos-tab">
                         <div class="text-end mb-1"><button type="button" class="btn btn-sm btn-outline-secondary" onclick="copiarTabelaPorSeletor(document.getElementById('tbody-efeitos').closest('table'), event)">📋 Copiar tabela</button></div>
                         <table class="table table-striped table-sm">
-                            <thead class="table-light">
+                            <thead class="table-light" id="thead-efeitos">
                                 <tr><th>Efeito</th><th>Valor</th><th>Erro Padrão (s)</th><th>IC 95%</th><th>Significância</th><th>Confundido com</th></tr>
                             </thead>
                             <tbody id="tbody-efeitos"></tbody>
@@ -247,25 +266,6 @@
                     </div>
 
                     <div class="tab-pane fade" id="pareto-tab">
-                        <div class="legenda-x-container">
-                            <label for="pareto-modo">Tipo de gráfico:</label>
-                            <select id="pareto-modo" class="form-select form-select-sm" style="width:auto" onchange="redesenharPareto()">
-                                <option value="bruto">Efeitos (valor do efeito)</option>
-                                <option value="padronizado">Efeitos padronizados (t = efeito/erro padrão, estilo Statistica)</option>
-                            </select>
-                            <span id="pareto-pad-opcoes" style="display:none; gap:10px; align-items:center; flex-wrap:wrap;">
-                                <label for="pareto-erro">Erro usado:</label>
-                                <select id="pareto-erro" class="form-select form-select-sm" style="width:auto" onchange="redesenharPareto()">
-                                    <option value="puro">Erro puro (réplicas)</option>
-                                    <option value="residuo">Resíduo do modelo</option>
-                                </select>
-                                <label for="pareto-ordem">Interações:</label>
-                                <select id="pareto-ordem" class="form-select form-select-sm" style="width:auto" onchange="redesenharPareto()">
-                                    <option value="2">até 2ª ordem (padrão do Statistica)</option>
-                                    <option value="99">todas as ordens</option>
-                                </select>
-                            </span>
-                        </div>
                         <div class="legenda-x-container">
                             <label for="legendaX">Título do eixo X:</label>
                             <input type="text" id="legendaX" value="Efeito" onchange="atualizarLegendaX()">
@@ -780,6 +780,10 @@ let currentMargemErro = 0;
 let currentLegendaX = 'Efeito';
 let currentLinhasPareto = [];   // efeitos do Pareto (com as colunas) — usados no Pareto padronizado
 let currentResultadoPareto = null;
+let currentLinhasTabela = [];     // todas as linhas da aba Efeitos (com 'Confundido com')
+let currentSEfeito = 0;
+let currentMargemNormal = 0;      // margem (valor do efeito) ou t crítico (padronizado) usada no Gráfico Normal
+let currentRotuloXNormal = 'Efeito (contraste)';
 let modoCorSuperficie = 'colorido';
 let paletaCorSuperficie = 'Viridis'; // nome de uma colorscale nativa do Plotly, ou 'personalizado'
 let corPersonalizadaSuperficie = { inicio: '#3b1f73', meio: '#20908c', fim: '#fde725', usarMeio: true }; // usada quando paletaCorSuperficie === 'personalizado'
@@ -1088,6 +1092,7 @@ function atualizarVisibilidadeAbas(){
     document.getElementById('efeitos-tab-btn').style.display = isFatorialModel ? '' : 'none';
     document.getElementById('pareto-tab-btn').style.display = isFatorialModel ? '' : 'none';
     document.getElementById('normal-tab-btn').style.display = isFatorialModel ? '' : 'none';
+    document.getElementById('painel-escala-efeitos').style.display = isFatorialModel ? 'flex' : 'none';
     document.getElementById('pooled-tab-btn').style.display = '';
     document.getElementById('confund-tab-btn').style.display = isFracionario ? '' : 'none';
 }
@@ -1215,7 +1220,7 @@ function processarModelo(){
         renderPooled(resultado, isFatorialModel);
         atualizarVisibilidadeAbas();
         if(isFatorialModel){ renderEfeitos(resultado); renderGraficoNormal(resultado); }
-        else { document.getElementById('tbody-efeitos').innerHTML=''; limparGraficoPareto(); limparGraficoNormal(); currentEfeitos = {}; currentNomesEfeitos = []; currentMargemErro = 0; }
+        else { document.getElementById('tbody-efeitos').innerHTML=''; limparGraficoPareto(); limparGraficoNormal(); currentEfeitos = {}; currentNomesEfeitos = []; currentMargemErro = 0; currentLinhasTabela = []; }
         if(isFatorialModel && estado.n>0){ renderConfundimento(); }
         else { document.getElementById('confund-content').innerHTML=''; }
 
@@ -1453,14 +1458,8 @@ function renderEfeitos(resultado){
 
     linhas.sort((a,b)=>Math.abs(b.valor)-Math.abs(a.valor));
 
-    let html='';
-    linhas.forEach(l=>{
-        const sig = Math.abs(l.valor) > margemErro ? `<span class="sig-ok">Significativo</span>` : `<span class="sig-no">Não Significativo</span>`;
-        const icInf = l.valor - margemErro, icSup = l.valor + margemErro;
-        html += `<tr><td><strong>${l.nome}</strong></td><td>${l.valor.toFixed(4)}</td><td>${S_Efeito.toFixed(4)}</td><td>[${icInf.toFixed(2)}, ${icSup.toFixed(2)}]</td><td>${sig}</td><td class="alias-word">${l.aliasStr}</td></tr>`;
-    });
-    document.getElementById('tbody-efeitos').innerHTML = html;
-    document.getElementById('conclusao-efeitos').innerHTML = `<small><strong>Margem de Erro (t × s(efeito)):</strong> ${margemErro.toFixed(3)}<br>IC = Efeito ± ${margemErro.toFixed(3)}</small>`;
+    currentLinhasTabela = linhas;
+    currentSEfeito = S_Efeito;
 
     let efeitosObj = {}; linhasPareto.forEach(l=> efeitosObj[l.nome] = {valor:l.valor, critico: margemErro});
     currentEfeitos = efeitosObj;
@@ -1468,7 +1467,64 @@ function renderEfeitos(resultado){
     currentMargemErro = margemErro;
     currentLinhasPareto = linhasPareto.map(l=>({nome:l.nome, cols:l.cols.slice(), valor:l.valor}));
     currentResultadoPareto = resultado;
+    renderTabelaEfeitos();
     gerarGraficoPareto(efeitosObj, currentNomesEfeitos, margemErro, currentLegendaX);
+}
+
+function modoEfeitosPadronizado(){
+    const sel = document.getElementById('pareto-modo');
+    return !!(sel && sel.value === 'padronizado' && currentLinhasPareto.length && currentResultadoPareto);
+}
+function opcoesPadronizado(){
+    return { fonte: document.getElementById('pareto-erro').value, ordemMax: parseInt(document.getElementById('pareto-ordem').value)||2 };
+}
+
+// Aba Efeitos: "Valor do efeito" (tabela original) ou "Efeito padronizado" (t, estilo Statistica).
+function renderTabelaEfeitos(){
+    const thead = document.getElementById('thead-efeitos');
+    const tbody = document.getElementById('tbody-efeitos');
+    const conc = document.getElementById('conclusao-efeitos');
+    const linhas = currentLinhasTabela, margemErro = currentMargemErro, S_Efeito = currentSEfeito;
+    let aviso = '';
+    if(modoEfeitosPadronizado()){
+        const o = opcoesPadronizado();
+        const r = calcularEfeitosPadronizados(o.fonte, o.ordemMax);
+        if(!r.erro){
+            const alias = {}; linhas.forEach(l=>alias[l.nome]=l.aliasStr);
+            const ord = r.efeitos.slice().sort((a,b)=>Math.abs(b.t)-Math.abs(a.t));
+            thead.innerHTML = `<tr><th>Efeito</th><th>Efeito padronizado (t)</th><th>Valor do efeito</th><th>Erro padrão</th><th>p</th><th>Significância</th><th>Confundido com</th></tr>`;
+            let html = '';
+            ord.forEach(e=>{
+                const sig = Math.abs(e.t) > r.tCrit ? `<span class="sig-ok">Significativo</span>` : `<span class="sig-no">Não Significativo</span>`;
+                html += `<tr><td><strong>${escapeHtml(e.nome)}</strong> <span class="text-muted">${escapeHtml(rotuloStatistica(e.cols, estado.nomesX).replace(/^\(\d+\).*/, m=>m.match(/^\(\d+\)/)[0]))}</span></td><td><strong>${fmtBR(e.t,4)}</strong></td><td>${fmtBR(e.efeito,4)}</td><td>${fmtBR(e.ep,4)}</td><td>${e.p<0.0001?'&lt;0,0001':fmtBR(e.p,4)}</td><td>${sig}</td><td class="alias-word">${alias[e.nome]||'-'}</td></tr>`;
+            });
+            tbody.innerHTML = html;
+            conc.innerHTML = `<small><strong>Efeito padronizado:</strong> t = efeito / erro padrão do efeito, com ${r.rotuloErro} = ${fmtBR(r.MQ,5)} (${r.GL} GL).<br>` +
+                `<strong>t crítico</strong> (p = 0,05; ${r.GL} GL) = ${fmtBR(r.tCrit,3)} → significativo quando |t| &gt; ${fmtBR(r.tCrit,3)}.` +
+                (o.fonte==='residuo' ? ' O erro é o resíduo do modelo (inclui falta de ajuste e curvatura).' : ' O erro é o erro puro, estimado pelas réplicas.') +
+                (r.omitidos>0 ? ` ${r.omitidos} efeito(s) ficaram de fora por estarem confundidos com outros.` : '') + `</small>`;
+            return;
+        }
+        aviso = `<div class="text-danger mb-1"><small>${r.erro} Mostrando o valor do efeito.</small></div>`;
+    }
+    thead.innerHTML = `<tr><th>Efeito</th><th>Valor</th><th>Erro Padrão (s)</th><th>IC 95%</th><th>Significância</th><th>Confundido com</th></tr>`;
+    let html='';
+    linhas.forEach(l=>{
+        const sig = Math.abs(l.valor) > margemErro ? `<span class="sig-ok">Significativo</span>` : `<span class="sig-no">Não Significativo</span>`;
+        const icInf = l.valor - margemErro, icSup = l.valor + margemErro;
+        html += `<tr><td><strong>${l.nome}</strong></td><td>${l.valor.toFixed(4)}</td><td>${S_Efeito.toFixed(4)}</td><td>[${icInf.toFixed(2)}, ${icSup.toFixed(2)}]</td><td>${sig}</td><td class="alias-word">${l.aliasStr}</td></tr>`;
+    });
+    tbody.innerHTML = html;
+    conc.innerHTML = aviso + `<small><strong>Margem de Erro (t × s(efeito)):</strong> ${margemErro.toFixed(3)}<br>IC = Efeito ± ${margemErro.toFixed(3)}</small>`;
+}
+
+function redesenharEfeitosTodos(){
+    const modo = document.getElementById('pareto-modo').value;
+    document.getElementById('pareto-pad-opcoes').style.display = modo==='padronizado' ? 'inline-flex' : 'none';
+    if(!currentLinhasTabela.length) return;
+    renderTabelaEfeitos();
+    redesenharPareto();
+    renderGraficoNormal(currentResultadoPareto);
 }
 
 function renderConfundimento(){
@@ -1523,8 +1579,6 @@ function atualizarLegendaX() {
 // 8. GRÁFICO DE PARETO
 // ============================================================================
 function redesenharPareto(){
-    const modo = document.getElementById('pareto-modo').value;
-    document.getElementById('pareto-pad-opcoes').style.display = modo==='padronizado' ? 'inline-flex' : 'none';
     if(!Object.keys(currentEfeitos).length) return;
     limparGraficoPareto();
     gerarGraficoPareto(currentEfeitos, currentNomesEfeitos, currentMargemErro, currentLegendaX);
@@ -1533,7 +1587,7 @@ function redesenharPareto(){
 function gerarGraficoPareto(efeitos, nomes, valorCritico, legendaX) {
     const sel = document.getElementById('pareto-modo');
     const tab = document.getElementById('pareto-pad-tabela');
-    if(sel && sel.value === 'padronizado' && currentLinhasPareto.length && currentResultadoPareto){
+    if(modoEfeitosPadronizado()){
         gerarGraficoParetoPadronizado();
         return;
     }
@@ -1600,8 +1654,7 @@ function rotuloStatistica(cols, nomesX){
 function fmtBR(v, casas){ return v.toFixed(casas).replace('.', ','); }
 
 function gerarGraficoParetoPadronizado(){
-    const fonte = document.getElementById('pareto-erro').value;
-    const ordemMax = parseInt(document.getElementById('pareto-ordem').value)||2;
+    const { fonte, ordemMax } = opcoesPadronizado();
     const r = calcularEfeitosPadronizados(fonte, ordemMax);
     const tab = document.getElementById('pareto-pad-tabela');
     const cont = document.getElementById('pareto-content');
@@ -1797,9 +1850,22 @@ function limparGraficoNormal(){
 
 function renderGraficoNormal(resultado){
     if(!currentNomesEfeitos.length){ limparGraficoNormal(); return; }
-    const dados = calcularDadosGraficoNormal(currentEfeitos, currentNomesEfeitos);
+    // Valor do efeito (original) ou efeito padronizado t (mesma opção das abas Efeitos/Pareto).
+    let efeitosN = currentEfeitos, nomesN = currentNomesEfeitos, margemN = currentMargemErro, pad = false;
+    currentRotuloXNormal = 'Efeito (contraste)';
+    if(modoEfeitosPadronizado()){
+        const o = opcoesPadronizado();
+        const r = calcularEfeitosPadronizados(o.fonte, o.ordemMax);
+        if(!r.erro){
+            pad = true; efeitosN = {}; r.efeitos.forEach(e=> efeitosN[e.nome] = {valor:e.t});
+            nomesN = r.efeitos.map(e=>e.nome); margemN = r.tCrit;
+            currentRotuloXNormal = 'Efeito padronizado (t)';
+        }
+    }
+    currentMargemNormal = margemN;
+    const dados = calcularDadosGraficoNormal(efeitosN, nomesN);
     const linha = ajustarRetaGraficoNormal(dados);
-    const dadosClassificados = classificarDestaqueGraficoNormal(dados, linha, currentMargemErro);
+    const dadosClassificados = classificarDestaqueGraficoNormal(dados, linha, margemN);
     currentDadosGraficoNormal = dadosClassificados;
     currentLinhaGraficoNormal = linha;
 
@@ -1812,9 +1878,11 @@ function renderGraficoNormal(resultado){
     });
     document.getElementById('tbody-normal').innerHTML = html;
 
-    const temMargem = isFinite(currentMargemErro) && currentMargemErro > 0;
-    let notaHtml = temMargem
-        ? `Pontos destacados em vermelho: efeitos com |Efeito| maior que a margem de erro da ANOVA (±${currentMargemErro.toFixed(3)}) — mesmo critério das abas "Efeitos" e "Pareto". A faixa cinza nos gráficos abaixo marca essa margem no eixo do Efeito: quem cai fora dela é significativo, <strong>mesmo que pareça estar perto da reta/curva</strong> — a reta é só uma referência visual do padrão esperado para ruído, não o critério usado para decidir a cor do ponto.`
+    const temMargem = isFinite(margemN) && margemN > 0;
+    let notaHtml = (temMargem && pad)
+        ? `Valores em <strong>efeito padronizado</strong> (t = efeito/erro padrão). Pontos destacados em vermelho: efeitos com |t| maior que o t crítico (±${fmtBR(margemN,3)}, p = 0,05) — mesmo critério das abas "Efeitos" e "Pareto". A faixa cinza marca esse limite; a reta é só uma referência visual do padrão esperado para ruído.`
+        : temMargem
+        ? `Pontos destacados em vermelho: efeitos com |Efeito| maior que a margem de erro da ANOVA (±${margemN.toFixed(3)}) — mesmo critério das abas "Efeitos" e "Pareto". A faixa cinza nos gráficos abaixo marca essa margem no eixo do Efeito: quem cai fora dela é significativo, <strong>mesmo que pareça estar perto da reta/curva</strong> — a reta é só uma referência visual do padrão esperado para ruído, não o critério usado para decidir a cor do ponto.`
         : `Este planejamento não tem réplicas/pontos centrais suficientes para estimar o erro puro (GL do erro = 0), então a ANOVA não pode testar a significância dos efeitos numericamente. A reta de referência (ruído) é ajustada só com a metade dos efeitos de menor magnitude absoluta (${linha.nRuido} de ${dadosClassificados.length}) — o critério gráfico clássico (método de Daniel), pelo princípio da esparsidade dos efeitos. Os pontos destacados em vermelho são os que mais se afastam dessa reta.`;
     if(!temMargem){
         const maisDesviado = dadosClassificados.filter(d=>d.destaque).sort((a,b)=>Math.abs(b.residuo)-Math.abs(a.residuo))[0];
@@ -1955,8 +2023,8 @@ async function plotarGraficoNormal(dados, linha){
     // isso visualmente explícito — sem precisar abrir a aba Efeitos —, desenha uma faixa cinza vertical
     // em -margem..+margem só quando essa margem existe de verdade (réplicas/ANOVA disponível); sem
     // réplicas (critério gráfico) não há faixa, porque aí a reta É o critério.
-    const faixaShapes = (temMargem && currentMargemErro>0) ? [{
-        type:'rect', xref:'x', yref:'paper', x0:-currentMargemErro, x1:currentMargemErro, y0:0, y1:1,
+    const faixaShapes = (temMargem && currentMargemNormal>0) ? [{
+        type:'rect', xref:'x', yref:'paper', x0:-currentMargemNormal, x1:currentMargemNormal, y0:0, y1:1,
         fillcolor:'rgba(120,120,120,0.12)', line:{width:0}, layer:'below'
     }] : [];
 
@@ -1971,7 +2039,7 @@ async function plotarGraficoNormal(dados, linha){
             text: pts.map(d=> `${d.nome} (${d.numero})`),
             marker: { size: 10, color: destacados ? '#e8590c' : '#1971c2', symbol:'circle' },
             name: nomeLegenda, showlegend:true,
-            hovertemplate: '%{text}<br>Efeito: %{x:.4f}<br>' + (yKey==='pontoCentral' ? 'Probabilidade: %{y:.2f}%' : 'Z: %{y:.3f}') + '<extra></extra>'
+            hovertemplate: '%{text}<br>' + (currentRotuloXNormal.startsWith('Efeito padronizado') ? 't' : 'Efeito') + ': %{x:.4f}<br>' + (yKey==='pontoCentral' ? 'Probabilidade: %{y:.2f}%' : 'Z: %{y:.3f}') + '<extra></extra>'
         };
     }
     function tracoLinha(xArr, yArr){
@@ -1979,7 +2047,7 @@ async function plotarGraficoNormal(dados, linha){
     }
     const layoutBase = (titulo, yTitulo, yRange, anotacoes) => ({
         title: { text: titulo, font:{size:15, color:'#1971c2', family: FONTE_ROTULO_GRAFICO_NORMAL} },
-        xaxis: { title:'Efeito (contraste)', range:xRange, zeroline:false, showgrid:false, showline:true, linecolor:'#ccc', tickfont:{family:FONTE_ROTULO_GRAFICO_NORMAL}, title_font:{family:FONTE_ROTULO_GRAFICO_NORMAL} },
+        xaxis: { title:currentRotuloXNormal, range:xRange, zeroline:false, showgrid:false, showline:true, linecolor:'#ccc', tickfont:{family:FONTE_ROTULO_GRAFICO_NORMAL}, title_font:{family:FONTE_ROTULO_GRAFICO_NORMAL} },
         yaxis: { title:yTitulo, range:yRange, zeroline:false, gridcolor:'#eee', showline:true, linecolor:'#ccc', tickfont:{family:FONTE_ROTULO_GRAFICO_NORMAL}, title_font:{family:FONTE_ROTULO_GRAFICO_NORMAL} },
         margin: { l:60, r:30, t:45, b:50 },
         paper_bgcolor:'white', plot_bgcolor:'white',
