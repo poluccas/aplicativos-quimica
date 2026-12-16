@@ -195,6 +195,7 @@
                     <li class="nav-item" id="confund-tab-btn" style="display: none;"><button class="nav-link fw-bold text-primary" data-bs-toggle="tab" data-bs-target="#confund-tab">🔗 Confundimento</button></li>
                     <li class="nav-item" id="pareto-tab-btn" style="display: none;"><button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#pareto-tab">📊 Pareto</button></li>
                     <li class="nav-item" id="normal-tab-btn" style="display: none;"><button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#normal-tab">📈 Gráfico Normal</button></li>
+                    <li class="nav-item" id="doehlert-tab-btn" style="display: none;"><button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#doehlert-tab">⬡ Doehlert</button></li>
                 </ul>
                 <div class="tab-content pt-3">
 
@@ -274,6 +275,23 @@
                         </div>
                         <div id="pareto-content" style="width:100%; min-height:320px;"></div>
                         <div id="pareto-pad-tabela" class="mt-2"></div>
+                    </div>
+
+                    <div class="tab-pane fade" id="doehlert-tab">
+                        <div class="alert alert-light border small mb-2">
+                            Reaproveita os ensaios deste fatorial (completo ou fracionário, com qualquer nº de variáveis) num <strong>planejamento Doehlert</strong> de 2 a 5 variáveis. As variáveis que não entram ficam fixas num nível, e só os ensaios feitos nesse nível são reaproveitados.
+                            <br><strong>2 variáveis:</strong> o quadrado 2² vira 4 pontos do hexágono (faltam 2 + centro).
+                            <strong>3 variáveis:</strong> o cubo 2³ cabe na Doehlert de 3 fatores girada (faltam 4 + centro).
+                            <strong>4 ou 5 variáveis:</strong> o 2⁴ não cabe; reaproveita-se o cubo 2³ de X1, X2 e X3, com X4 (e X5) no nível do fatorial que vira o centro (faltam 12 ou 22 + centro).
+                            <br>Faça também uma leitura nova do ponto central para verificar se houve efeito de bloco.
+                        </div>
+                        <div class="row g-2 align-items-end mb-1">
+                            <div class="col-sm-4"><label class="form-label small fw-bold mb-0" for="dh-nvar">Variáveis na Doehlert</label><select id="dh-nvar" class="form-select form-select-sm" onchange="renderAbaDoehlert(true)"><option value="2">2 variáveis</option><option value="3">3 variáveis</option><option value="4">4 variáveis</option><option value="5">5 variáveis</option></select></div>
+                        </div>
+                        <div id="dh-selecao"></div>
+                        <div id="dh-fixas" class="mb-2"></div>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="gerarMatrizDoehlertReaproveitada()">⬡ Gerar matriz</button>
+                        <div id="dh-resultado" class="mt-3"></div>
                     </div>
 
                     <div class="tab-pane fade" id="normal-tab">
@@ -903,7 +921,7 @@ function atualizarNomesXContainer(k){
 
 // Doehlert e CCD: mostra, junto de cada variável, quantos níveis ela tem no planejamento gerado e
 // quais são (codificados e, se o mínimo/máximo real estiver preenchido, também em valor real).
-// No Doehlert o nº de níveis muda de uma variável para outra (ex.: 3 fatores → 5, 7 e 3 níveis),
+// No Doehlert o nº de níveis muda de uma variável para outra (ex.: 3 fatores → 7, 5 e 3 níveis, já em ordem decrescente),
 // então a ordem das variáveis importa: a de mais níveis deve ser a que mais interessa estudar.
 function atualizarNiveisX(){
     const k = parseInt(document.getElementById('input-k').value);
@@ -1139,6 +1157,7 @@ function atualizarVisibilidadeAbas(){
     document.getElementById('efeitos-tab-btn').style.display = isFatorialModel ? '' : 'none';
     document.getElementById('pareto-tab-btn').style.display = isFatorialModel ? '' : 'none';
     document.getElementById('normal-tab-btn').style.display = isFatorialModel ? '' : 'none';
+    document.getElementById('doehlert-tab-btn').style.display = (isFatorialModel && estado.k>=2) ? '' : 'none';
     document.getElementById('painel-escala-efeitos').style.display = isFatorialModel ? 'flex' : 'none';
     document.getElementById('pooled-tab-btn').style.display = '';
     document.getElementById('confund-tab-btn').style.display = isFracionario ? '' : 'none';
@@ -1515,6 +1534,7 @@ function renderEfeitos(resultado){
     currentLinhasPareto = linhasPareto.map(l=>({nome:l.nome, cols:l.cols.slice(), valor:l.valor}));
     currentResultadoPareto = resultado;
     renderTabelaEfeitos();
+    renderAbaDoehlert(false);
     gerarGraficoPareto(efeitosObj, currentNomesEfeitos, margemErro, currentLegendaX);
 }
 
@@ -2704,6 +2724,247 @@ async function salvarDadosJSON(){
     let a = document.createElement('a'); a.setAttribute("href", dataStr); a.setAttribute("download", fn); document.body.appendChild(a); a.click(); a.remove();
 }
 
+// ============================================================================
+// 8c. DO FATORIAL PARA A DOEHLERT (reaproveitamento dos ensaios da triagem)
+// ============================================================================
+// A Doehlert de k fatores é o sistema de raízes A_k (pontos e_i − e_j), todos a distância 1 do
+// centro. Aqui ela é montada numa orientação em que os ensaios do fatorial se encaixam:
+//  - 2 variáveis: hexágono; o quadrado 2² vira (±0,5 ; ±0,866). Novos: (±1 ; 0).
+//  - 3 a 5 variáveis: a fatia central (X4 = X5 = 0) é a Doehlert de 3 fatores (cuboctaedro)
+//    girada, que contém o cubo 2³: X1, X2 = ±0,5 e X3 = ±0,7071. As variáveis X4 e X5 ficam,
+//    nesses 8 ensaios, no nível do fatorial escolhido pelo usuário (que vira o centro delas).
+// O valor real de um código d na variável j: centro + semiamplitude·d/escala_j.
+const DH_ESCALAS = { 2: [0.5, Math.sqrt(3)/2], 3: [0.5, 0.5, Math.SQRT1_2] };
+let ultimoProjetoDoehlert = null;
+
+function dhPontos(nv){
+    if(nv===2){ const a=Math.sqrt(3)/2; return [[-0.5,-a],[0.5,-a],[-0.5,a],[0.5,a],[1,0],[-1,0]]; }
+    const n = nv+1, pts = [];
+    for(let i=0;i<n;i++) for(let j=0;j<n;j++){
+        if(i===j) continue;
+        const e = new Array(n).fill(0); e[i]=1; e[j]=-1;
+        // e0..e3 -> cuboctaedro padrão (±1,±1,0); depois gira para o cubo ficar alinhado aos eixos
+        const x=(e[0]+e[1]-e[2]-e[3])/2, y=(e[0]-e[1]+e[2]-e[3])/2, z=(e[0]-e[1]-e[2]+e[3])/2;
+        const u=x, v=(y+z)/Math.SQRT2, w=(y-z)/Math.SQRT2;
+        const extra=[]; for(let m=4;m<n;m++){ let s=m*e[m]; for(let q=0;q<m;q++) s-=e[q]; extra.push(s/Math.sqrt(m*(m+1))); }
+        pts.push([v,w,u,...extra].map(t=>{ t/=Math.SQRT2; return Math.abs(t)<1e-12?0:t; }));
+    }
+    return pts;
+}
+
+function fmtNumBR(v, casas){ if(!isFinite(v)) return '-'; return String(Number(v.toFixed(casas===undefined?4:casas))).replace('.', ','); }
+function nivelReal(c, cod, lim){
+    const lc = estado.limitesCod && estado.limitesCod[c];
+    const lr = lim[c];
+    if(!lc || !lr || lr.min===null || lr.max===null || !isFinite(lr.min) || !isFinite(lr.max)) return NaN;
+    return codParaReal(cod, lc.min, lc.max, lr.min, lr.max);
+}
+function dhNivelTexto(nv, j){
+    if(nv===2) return j===0 ? '5 níveis; ±1 → ±0,5 (faixa dobra)' : '3 níveis; ±1 → ±0,866 (mesma faixa)';
+    if(j<2) return '±1 → ±0,5 (faixa dobra)';
+    if(j===2) return '±1 → ±0,707 (mesma faixa)';
+    return 'fora do cubo: escolha o nível do fatorial que vira o centro';
+}
+
+function renderAbaDoehlert(mudouSelecao){
+    const k = estado.k, nomes = estado.nomesX;
+    const sNv = document.getElementById('dh-nvar');
+    if(!sNv || estado.familia!=='fatorial' || k<2) return;
+    const principais = nomes.map((n,c)=>{ const l = currentLinhasTabela.find(l=>l.cols.length===1 && l.cols[0]===c); return {c, v: l? Math.abs(l.valor):0}; }).sort((a,b)=>b.v-a.v).map(o=>o.c);
+    if(!mudouSelecao){
+        sNv.querySelectorAll('option').forEach(o=>{ o.disabled = parseInt(o.value) > k; });
+        if(parseInt(sNv.value) > k) sNv.value = '2';
+        document.getElementById('dh-resultado').innerHTML = '';
+    }
+    const nv = parseInt(sNv.value)||2;
+    // mantém as escolhas anteriores quando possível
+    const ant = []; for(let j=0;j<5;j++){ const el=document.getElementById(`dh-x${j+1}`); ant.push(el && mudouSelecao ? parseInt(el.value) : null); }
+    const antNivel = []; for(let j=0;j<5;j++){ const el=document.getElementById(`dh-lv${j+1}`); antNivel.push(el ? el.value : '-1'); }
+    const usados = [];
+    for(let j=0;j<nv;j++){
+        let c = ant[j];
+        if(c===null || isNaN(c) || usados.includes(c) || c>=k) c = principais.find(x=>!usados.includes(x));
+        usados.push(c);
+    }
+    let sel = '<div class="row g-2 mb-2">';
+    usados.forEach((c,j)=>{
+        const opts = nomes.map((n,cc)=>`<option value="${cc}"${cc===c?' selected':''}>X${cc+1} – ${escapeHtml(n)}</option>`).join('');
+        sel += `<div class="col-sm-4 col-lg"><label class="form-label small fw-bold mb-0" for="dh-x${j+1}">X${j+1} da Doehlert</label>
+            <select id="dh-x${j+1}" class="form-select form-select-sm" onchange="renderAbaDoehlert(true)">${opts}</select>
+            <div class="small text-muted">${dhNivelTexto(nv,j)}</div>`;
+        if(j>=3) sel += `<select id="dh-lv${j+1}" class="form-select form-select-sm mt-1"><option value="-1"${antNivel[j]==='-1'?' selected':''}>centro em −1 do fatorial</option><option value="1"${antNivel[j]==='1'?' selected':''}>centro em +1 do fatorial</option></select>`;
+        sel += `</div>`;
+    });
+    sel += '</div>';
+    document.getElementById('dh-selecao').innerHTML = sel;
+
+    const lim = lerLimitesReais(k);
+    const sig = l => isFinite(currentMargemErro) && currentMargemErro>0 && Math.abs(l.valor) > currentMargemErro;
+    let html = '';
+    const outras = nomes.map((n,c)=>c).filter(c=>!usados.includes(c));
+    if(outras.length){
+        const antFixo = {}; outras.forEach(c=>{ const el=document.getElementById(`dh-fixo-${c}`); if(el) antFixo[c]=el.value; });
+        html += `<div class="small fw-bold mb-1">Nível fixo das demais variáveis (só os ensaios feitos nesse nível são reaproveitados):</div>`;
+        html += `<div class="table-responsive"><table class="table table-sm table-bordered align-middle small mb-1"><thead class="table-light"><tr><th>Variável</th><th>Nível fixo</th><th>Efeitos que envolvem a variável (sinal e significância)</th></tr></thead><tbody>`;
+        outras.forEach(c=>{
+            const rMin = nivelReal(c,-1,lim), rMax = nivelReal(c,1,lim);
+            const efs = currentLinhasTabela.filter(l=>l.cols.includes(c) && l.cols.length<=2)
+                .map(l=>`<span class="${sig(l)?'fw-bold text-success':'text-muted'}">${escapeHtml(l.nome)}: ${l.valor>0?'+':''}${fmtNumBR(l.valor,4)}${sig(l)?' (signif.)':''}</span>`).join('<br>');
+            const v = antFixo[c] || '-1';
+            html += `<tr><td><strong>X${c+1} – ${escapeHtml(nomes[c])}</strong></td><td><select id="dh-fixo-${c}" class="form-select form-select-sm">
+                <option value="-1"${v==='-1'?' selected':''}>−1 (mínimo${isFinite(rMin)?' = '+fmtNumBR(rMin):''})</option>
+                <option value="1"${v==='1'?' selected':''}>+1 (máximo${isFinite(rMax)?' = '+fmtNumBR(rMax):''})</option>
+                <option value="media"${v==='media'?' selected':''}>média dos dois níveis</option></select></td><td>${efs||'-'}</td></tr>`;
+        });
+        html += `</tbody></table></div><button type="button" class="btn btn-sm btn-outline-primary mb-1" onclick="dhMelhoresNiveis()">Escolher os níveis fixos que reaproveitam mais ensaios</button><div class="small text-muted mb-2">Em fatorial fracionário, nem todo nível fixo tem o cubo completo nos dados: este botão testa as combinações de −1/+1 e escolhe a que reaproveita mais vértices. Se ainda faltar vértice, a opção "média" usa os ensaios de qualquer nível (num fracionário de resolução IV ela completa o cubo de quaisquer 3 variáveis). Se a variável não é significativa, tanto faz o nível; se há interação significativa com as variáveis escolhidas, use o sinal do efeito para escolher o nível que favorece a resposta. A opção "média" usa todos os ensaios, mas mistura os dois níveis (só faz sentido se a variável e suas interações não forem significativas).</div>`;
+    }
+    document.getElementById('dh-fixas').innerHTML = html;
+}
+
+function gerarMatrizDoehlertReaproveitada(){
+    const k = estado.k, nomes = estado.nomesX, X = estado.matrizX, Y = estado.matrizY;
+    const dup = estado.metodoErro !== 'centro';
+    const out = document.getElementById('dh-resultado');
+    const nv = parseInt(document.getElementById('dh-nvar').value)||2;
+    const esc = []; for(let j=0;j<nv;j++) esc.push(parseInt(document.getElementById(`dh-x${j+1}`).value));
+    if(new Set(esc).size !== nv){ out.innerHTML = '<div class="alert alert-warning">Escolha variáveis diferentes.</div>'; return; }
+    const nCubo = nv===2 ? 2 : 3;
+    const escala = DH_ESCALAS[nCubo];
+    const nivelExtra = {}; for(let j=3;j<nv;j++) nivelExtra[j] = parseFloat(document.getElementById(`dh-lv${j+1}`).value);
+    const outras = nomes.map((n,c)=>c).filter(c=>!esc.includes(c));
+    const fixo = {}; outras.forEach(c=> fixo[c] = document.getElementById(`dh-fixo-${c}`).value);
+    const usaMedia = outras.some(c=>fixo[c]==='media');
+    const perto = (a,b)=> Math.abs(a-b) < 1e-6;
+    const ehCentro = r => r.every(v=>Math.abs(v)<1e-9);
+    const lim = lerLimitesReais(k);
+    const nYcols = dup?2:1;
+    const P = dhPontos(nv);
+
+    const linhas = [];
+    P.forEach(d=>{
+        const noCubo = d.slice(nCubo).every(t=>Math.abs(t)<1e-9) && d.slice(0,nCubo).every(t=>Math.abs(t)>1e-9);
+        if(!noCubo){ linhas.push({d, y:null, origem:'novo', obs:''}); return; }
+        const sinais = d.slice(0,nCubo).map(t=>t>0?1:-1);
+        const idx = [];
+        X.forEach((r,i)=>{
+            if(ehCentro(r)) return;
+            if(!sinais.every((s,j)=>perto(r[esc[j]], s))) return;
+            for(let j=3;j<nv;j++) if(!perto(r[esc[j]], nivelExtra[j])) return;
+            if(outras.every(c=> fixo[c]==='media' ? Math.abs(Math.abs(r[c])-1)<1e-6 : perto(r[c], parseFloat(fixo[c])))) idx.push(i);
+        });
+        if(!idx.length){ linhas.push({d, y:null, origem:'novo', obs:'vértice do cubo que não existe nos dados (fracionário ou nível escolhido)'}); return; }
+        let y;
+        if(idx.length===1 || !usaMedia) y = Y[idx[0]].slice(0, nYcols);
+        else y = Array.from({length:nYcols}, (_,jj)=> idx.reduce((s,i)=>s+Y[i][jj],0)/idx.length);
+        linhas.push({d, y, origem: 'ensaio ' + idx.map(i=>i+1).join(', ') + (idx.length>1?' (média)':''), obs:''});
+    });
+    // ordena: copiados primeiro, depois os novos
+    linhas.sort((a,b)=> (a.origem==='novo') - (b.origem==='novo'));
+    // centro: as réplicas do fatorial só valem quando nenhuma variável da Doehlert fica fora do cubo
+    const idxC = nv<=3 ? X.map((r,i)=>i).filter(i=>ehCentro(X[i])) : [];
+    const zero = new Array(nv).fill(0);
+    idxC.forEach(i=> linhas.push({d: zero.slice(), y: Y[i].slice(0, nYcols), origem:'ensaio '+(i+1)+' (ponto central)', obs:''}));
+    const nNovosCentro = idxC.length ? 1 : 3;
+    for(let j=0;j<nNovosCentro;j++) linhas.push({d: zero.slice(), y:null, origem:'novo', obs: idxC.length ? 'nova leitura do centro: verificar efeito de bloco' : 'réplica do centro (erro puro)'});
+
+    // valores reais
+    const reais = esc.map((c,j)=>{
+        const rmin = nivelReal(c,-1,lim), rmax = nivelReal(c,1,lim);
+        if(!(isFinite(rmin)&&isFinite(rmax))) return null;
+        const h=(rmax-rmin)/2;
+        if(j<nCubo){ const m=(rmin+rmax)/2; return { rmin, rmax, f: d => m + h*d/escala[j] }; }
+        const centro = nivelExtra[j]>0 ? rmax : rmin;
+        const dmax = Math.max(...P.map(p=>Math.abs(p[j])));
+        return { rmin, rmax, f: d => centro + h*d/dmax };
+    });
+    const temReal = reais.every(r=>r);
+    let avisos = [];
+    const nCop = linhas.filter(l=>l.origem!=='novo').length, nNovos = linhas.length - nCop;
+    avisos.push(`<strong>${nCop} ensaio(s) reaproveitado(s) e ${nNovos} novo(s)</strong>, num total de ${linhas.length} (Doehlert de ${nv} variáveis: ${P.length} pontos + ${linhas.length-P.length} no centro).`);
+    esc.forEach((c,j)=>{
+        const r = reais[j]; if(!r) return;
+        const dmax = Math.max(...linhas.map(l=>Math.abs(l.d[j])));
+        const lo = r.f(-dmax), hi = r.f(dmax);
+        if(Math.abs(lo-r.rmin) > 1e-9*Math.max(1,Math.abs(r.rmin)) || Math.abs(hi-r.rmax) > 1e-9*Math.max(1,Math.abs(r.rmax)))
+            avisos.push(`A faixa de <strong>${escapeHtml(nomes[c])}</strong> passa de ${fmtNumBR(r.rmin)} – ${fmtNumBR(r.rmax)} para <strong>${fmtNumBR(lo)} – ${fmtNumBR(hi)}</strong>${j>=3?' (centro no nível escolhido do fatorial, mesma semiamplitude)':''}. Confira se os novos níveis são viáveis no laboratório.`);
+        if(lo <= 1e-9*Math.max(1,Math.abs(r.rmax))) avisos.push(`<span class="text-danger fw-bold">Atenção: o novo nível mínimo de ${escapeHtml(nomes[c])} fica ${lo < -1e-9*Math.max(1,Math.abs(r.rmax))?'negativo':'igual a zero'} (${fmtNumBR(lo)}). Troque a posição das variáveis ou reveja a faixa.</span>`);
+    });
+    if(!temReal) avisos.push('Preencha o mínimo e o máximo reais das variáveis (seção 2) para ver os valores reais dos níveis.');
+    if(nv>=4) avisos.push('Com 4 ou 5 variáveis só o cubo 2³ de X1, X2 e X3 é reaproveitado (o 2⁴ inteiro não cabe na Doehlert). As réplicas do ponto central do fatorial não servem, porque X4/X5 estavam no nível 0 e não no centro escolhido.');
+    if(idxC.length && outras.some(c=>fixo[c]!=='media')) avisos.push('As réplicas do ponto central do fatorial têm as variáveis fixas no nível 0, e não no nível escolhido: reaproveite-as só se essas variáveis não forem significativas.');
+    if(usaMedia) avisos.push('<span class="text-warning-emphasis">Foi usada a média dos dois níveis de alguma variável fixa: os vértices misturam condições diferentes; use só se ela e suas interações não forem significativas.</span>');
+    if(linhas.some(l=>l.obs.startsWith('vértice do cubo'))) avisos.push('Algum vértice do cubo não existe nos dados (comum em fatorial fracionário): ele entra como ensaio novo.');
+    const fixasTxt = outras.map(c=>{ const v=fixo[c]; if(v==='media') return `${escapeHtml(nomes[c])} = média dos níveis`; const r=nivelReal(c,parseFloat(v),lim); return `${escapeHtml(nomes[c])} = ${v==='1'?'+1':'−1'}${isFinite(r)?' ('+fmtNumBR(r)+')':''}`; }).join('; ');
+
+    let html = `<h6 class="fw-bold text-primary">Matriz Doehlert (${esc.map((c,j)=>`X${j+1} = ${escapeHtml(nomes[c])}`).join('; ')})</h6>`;
+    if(fixasTxt) html += `<div class="small mb-1"><strong>Mantidas fixas em todos os ensaios:</strong> ${fixasTxt}</div>`;
+    html += `<div class="table-responsive"><table class="table table-sm table-bordered small" id="dh-tabela"><thead class="table-light"><tr><th>Ensaio</th>${esc.map((c,j)=>`<th>X${j+1} cod.</th>`).join('')}${esc.map((c,j)=> reais[j]?`<th>${escapeHtml(nomes[c])} (real)</th>`:'').join('')}${dup?'<th>Y1</th><th>Y2</th>':'<th>Y</th>'}<th>Origem</th></tr></thead><tbody>`;
+    linhas.forEach((l,i)=>{
+        const novo = l.origem==='novo';
+        html += `<tr class="${novo?'table-warning':''}"><td>${i+1}</td>${l.d.map(v=>`<td>${fmtNumBR(v)}</td>`).join('')}${esc.map((c,j)=> reais[j]?`<td>${fmtNumBR(reais[j].f(l.d[j]))}</td>`:'').join('')}`;
+        for(let j=0;j<nYcols;j++) html += `<td>${l.y? fmtNumBR(l.y[j]) : '<em>a fazer</em>'}</td>`;
+        html += `<td>${novo?'<strong>NOVO</strong>':'copiado do '+l.origem}${l.obs?' – '+l.obs:''}</td></tr>`;
+    });
+    html += `</tbody></table></div><div class="small mb-2">Em amarelo: <strong>${nNovos} ensaio(s) a fazer</strong>. Faça-os logo em seguida ao fatorial; se a nova leitura do centro destoar das réplicas anteriores, houve efeito de bloco.</div>`;
+    html += `<div class="alert alert-light border small">${avisos.join('<br>')}</div>`;
+    html += `<button type="button" class="btn btn-sm btn-outline-secondary me-2" onclick="copiarTabelaPorSeletor('#dh-tabela', event)">📋 Copiar tabela</button>`;
+    html += `<button type="button" class="btn btn-sm btn-success" onclick="abrirProjetoDoehlertReaproveitado()">Abrir como planejamento Doehlert</button> <span class="small text-muted">(os resultados copiados já entram na Matriz Y; complete os novos e clique em Calcular)</span>`;
+    out.innerHTML = html;
+
+    ultimoProjetoDoehlert = {
+        familia:'doehlert', k:nv, n:0, temCentro:true,
+        nc: linhas.filter(l=>l.d.every(v=>v===0)).length,
+        metodoErro: estado.metodoErro, nomeY: estado.nomeY,
+        nomesX: esc.map(c=>nomes[c]),
+        limitesReais: esc.map((c,j)=>{ const r=reais[j]; if(!r) return {min:null,max:null}; const mx=Math.max(...linhas.map(l=>Math.abs(l.d[j]))); return {min:r.f(-mx), max:r.f(mx)}; }),
+        matrizX: linhas.map(l=>l.d.slice()),
+        matrizY: linhas.map(l=> l.y ? l.y.slice() : new Array(nYcols).fill(''))
+    };
+}
+
+function abrirProjetoDoehlertReaproveitado(){
+    if(!ultimoProjetoDoehlert) return;
+    if(!confirm('Abrir a matriz Doehlert no lugar do planejamento atual? (salve o fatorial antes, se ainda não salvou)')) return;
+    const arq = new File([JSON.stringify(ultimoProjetoDoehlert)], 'doehlert.json', {type:'application/json'});
+    window.__naoCalcularAoCarregar = true;
+    carregarDadosJSON({ target: { files: [arq], value: '' } });
+}
+
+// Conta quantos vértices do cubo existem nos dados para uma combinação de níveis fixos.
+function dhContarVertices(esc, nv, nivelExtra, fixo){
+    const X = estado.matrizX, nCubo = nv===2 ? 2 : 3;
+    const perto = (a,b)=> Math.abs(a-b) < 1e-6;
+    const outras = Object.keys(fixo).map(Number);
+    let n = 0;
+    for(let m=0;m<(1<<nCubo);m++){
+        const sinais = Array.from({length:nCubo},(_,j)=> ((m>>j)&1)?1:-1);
+        const ok = X.some(r=> sinais.every((s,j)=>perto(r[esc[j]],s))
+            && Object.keys(nivelExtra).every(j=>perto(r[esc[j]], nivelExtra[j]))
+            && outras.every(c=>perto(r[c], parseFloat(fixo[c]))));
+        if(ok) n++;
+    }
+    return n;
+}
+function dhMelhoresNiveis(){
+    const k = estado.k;
+    const nv = parseInt(document.getElementById('dh-nvar').value)||2;
+    const esc = []; for(let j=0;j<nv;j++) esc.push(parseInt(document.getElementById(`dh-x${j+1}`).value));
+    const outras = estado.nomesX.map((n,c)=>c).filter(c=>!esc.includes(c));
+    const extrasIdx = []; for(let j=3;j<nv;j++) extrasIdx.push(j);
+    const livres = outras.length + extrasIdx.length;
+    let melhor = -1, melhorComb = null;
+    for(let m=0;m<(1<<livres);m++){
+        const fixo = {}; outras.forEach((c,i)=> fixo[c] = ((m>>i)&1) ? '1' : '-1');
+        const nivelExtra = {}; extrasIdx.forEach((j,i)=> nivelExtra[j] = ((m>>(outras.length+i))&1) ? 1 : -1);
+        const n = dhContarVertices(esc, nv, nivelExtra, fixo);
+        if(n > melhor){ melhor = n; melhorComb = {fixo, nivelExtra}; }
+    }
+    if(!melhorComb) return;
+    outras.forEach(c=>{ document.getElementById(`dh-fixo-${c}`).value = melhorComb.fixo[c]; });
+    extrasIdx.forEach(j=>{ document.getElementById(`dh-lv${j+1}`).value = String(melhorComb.nivelExtra[j]); });
+    gerarMatrizDoehlertReaproveitada();
+}
+
 function carregarDadosJSON(event){
     const file = event.target.files[0]; if(!file) return;
     let reader = new FileReader();
@@ -2759,7 +3020,8 @@ function carregarDadosJSON(event){
             atualizarLabelMatrizX();
             atualizarInfoPlanejamento();
             atualizarVisibilidadeAbas();
-            processarModelo();
+            if(window.__naoCalcularAoCarregar){ window.__naoCalcularAoCarregar = false; }
+            else processarModelo();
         }catch(err){ alert('Erro ao carregar arquivo: '+err.message); }
     };
     reader.readAsText(file);
