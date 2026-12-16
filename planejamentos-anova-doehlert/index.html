@@ -861,8 +861,8 @@ function atualizarControles(){
         document.getElementById('wrapper-nc').style.display = '';
     }
 }
-function onMudarFamilia(){ atualizarControles(); }
-function onMudarKN(){ atualizarControles(); }
+function onMudarFamilia(){ atualizarControles(); atualizarNomesXContainer(parseInt(document.getElementById('input-k').value)); }
+function onMudarKN(){ atualizarControles(); atualizarNomesXContainer(parseInt(document.getElementById('input-k').value)); }
 
 function atualizarNomesXContainer(k){
     const container = document.getElementById('container-nomes-x');
@@ -902,8 +902,14 @@ function atualizarNomesXContainer(k){
 function atualizarNiveisX(){
     const k = parseInt(document.getElementById('input-k').value);
     const familiaSel = document.getElementById('select-familia').value;
-    const X = estado.matrizX;
-    const valido = (familiaSel==='ccd' || familiaSel==='doehlert') && estado.familia===familiaSel && X && X.length && X[0].length===k;
+    // Usa o planejamento já gerado; se ainda não foi gerado (ou mudou a família/k), calcula uma
+    // prévia só para contar os níveis — assim o nº de níveis aparece antes de preencher os valores.
+    let X = estado.matrizX;
+    const ehRS = (familiaSel==='ccd' || familiaSel==='doehlert');
+    if(ehRS && !(estado.familia===familiaSel && X && X.length && X[0].length===k)){
+        try{ X = familiaSel==='ccd' ? gerarCCD(k, 1).rows : gerarDoehlert(k, 1).rows; }catch(e){ X = null; }
+    }
+    const valido = ehRS && X && X.length && X[0].length===k;
     for(let i=1;i<=8;i++){
         const el = document.getElementById(`niveis-x${i}`);
         if(!el) continue;
@@ -1008,7 +1014,7 @@ function obterMatrizXCodificadaAtual(k, nRows){
 // Chamado quando o usuário edita o valor real mínimo/máximo depois que o planejamento já foi
 // gerado: só reconstrói a EXIBIÇÃO da Matriz X (a partir da matriz codificada de referência),
 // trocando entre codificado e real — não mexe na Matriz Y.
-function onEditarLimitesReais(){
+function onEditarLimitesReais(){ atualizarNiveisX();
     if(!estado.matrizX || !estado.matrizX.length) return;
     const k = estado.k;
     estado.nomesX = lerNomesX(k);
