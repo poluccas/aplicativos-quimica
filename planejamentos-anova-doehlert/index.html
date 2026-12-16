@@ -283,7 +283,7 @@
                             <br><strong>2 variáveis:</strong> o quadrado 2² vira 4 pontos do hexágono (faltam 2 + centro).
                             <strong>3 variáveis:</strong> o cubo 2³ cabe na Doehlert de 3 fatores girada (faltam 4 + centro).
                             <strong>4 ou 5 variáveis:</strong> o 2⁴ não cabe; reaproveita-se o cubo 2³ de X1, X2 e X3, com X4 (e X5) no nível do fatorial que vira o centro (faltam 12 ou 22 + centro).
-                            <br>O nível de cada variável fixa já vem sugerido pelo resultado do fatorial: se ela (ou sua interação com as escolhidas) não foi significativa, nível 0 (média), e as réplicas do centro do fatorial são reaproveitadas; se foi, o nível −1 ou +1 que aumenta a resposta, com novas réplicas do centro nesse nível. Você pode mudar.
+                            <br>Por padrão as variáveis fixas ficam no nível 0 (média), o que dá o menor número de experimentos: as réplicas do centro do fatorial são reaproveitadas. Se a variável fixa (ou sua interação com as escolhidas) foi significativa, aparece um aviso sugerindo fixá-la em −1 ou +1 (o que aumenta a resposta); nesse caso entra só 1 leitura nova do centro, e o erro puro vem das réplicas do centro do fatorial (mesma variância).
                         </div>
                         <div class="row g-2 align-items-end mb-1">
                             <div class="col-sm-4"><label class="form-label small fw-bold mb-0" for="dh-nvar">Variáveis na Doehlert</label><select id="dh-nvar" class="form-select form-select-sm" onchange="renderAbaDoehlert(true)"><option value="2">2 variáveis</option><option value="3">3 variáveis</option><option value="4">4 variáveis</option><option value="5">5 variáveis</option></select></div>
@@ -720,9 +720,14 @@ function calcularModelo(X_reais, Y_raw, opts){
     const FCrit_Reg = fCritico(GL_Model, GL_Residuo);
     const R2 = SQ_Model/SQ_Total;
 
-    const {SQ_ErroPuro, GL_ErroPuro, nPontosCentro} = calcularErroPuro(metodoErro, X_reais, Y_raw, Y_medio);
-    const SQ_FaltaAjuste = SQ_Residuo - SQ_ErroPuro;
-    const GL_FaltaAjuste = GL_Residuo - GL_ErroPuro;
+    const epInt = calcularErroPuro(metodoErro, X_reais, Y_raw, Y_medio);
+    const nPontosCentro = epInt.nPontosCentro;
+    const SQ_FaltaAjuste = SQ_Residuo - epInt.SQ_ErroPuro;
+    const GL_FaltaAjuste = GL_Residuo - epInt.GL_ErroPuro;
+    // Erro puro externo (réplicas do centro do fatorial que originou esta Doehlert): somado ao interno.
+    const ext = (metodoErro==='centro' && estado.erroPuroExterno && estado.erroPuroExterno.GL>0) ? estado.erroPuroExterno : null;
+    const SQ_ErroPuro = epInt.SQ_ErroPuro + (ext ? ext.SQ : 0);
+    const GL_ErroPuro = epInt.GL_ErroPuro + (ext ? ext.GL : 0);
     const MQ_ErroPuro = GL_ErroPuro>0 ? SQ_ErroPuro/GL_ErroPuro : NaN;
     const MQ_FaltaAjuste = GL_FaltaAjuste>0 ? SQ_FaltaAjuste/GL_FaltaAjuste : NaN;
     const F_FA = (GL_FaltaAjuste>0 && MQ_ErroPuro>0) ? MQ_FaltaAjuste/MQ_ErroPuro : NaN;
@@ -762,7 +767,7 @@ function calcularModelo(X_reais, Y_raw, opts){
     }
 
     return { B, rotulos, p, k, SQ_Model, SQ_Residuo, SQ_Total, GL_Model, GL_Residuo, GL_Total, MQ_Model, MQ_Residuo, F_Reg, FCrit_Reg, R2,
-             SQ_ErroPuro, GL_ErroPuro, SQ_FaltaAjuste, GL_FaltaAjuste, MQ_ErroPuro, MQ_FaltaAjuste, F_FA, FCrit_FA, nPontosCentro, efeitos, interacoesOmitidas, ordemMaximaAtingida, termosOrdemSuperiorOmitidos, B_fisico, X_fisico };
+             SQ_ErroPuro, GL_ErroPuro, erroPuroExterno: ext, SQ_FaltaAjuste, GL_FaltaAjuste, MQ_ErroPuro, MQ_FaltaAjuste, F_FA, FCrit_FA, nPontosCentro, efeitos, interacoesOmitidas, ordemMaximaAtingida, termosOrdemSuperiorOmitidos, B_fisico, X_fisico };
 }
 
 // Todas as combinações de r índices distintos entre 0..n-1 (usado para gerar interações de
@@ -1057,6 +1062,7 @@ function gerarPlanejamento(){
     const familia = document.getElementById('select-familia').value;
     const k = parseInt(document.getElementById('input-k').value);
     estado.familia = familia; estado.k = k;
+    estado.erroPuroExterno = null;
 
     let rows, meta;
     if(familia === 'fatorial'){
@@ -1267,7 +1273,7 @@ function processarModelo(){
 
         if(estado.metodoErro === 'centro'){
             const nCentro = contarPontosCentro(X_reais);
-            if(nCentro < 2){
+            if(nCentro < 2 && !(estado.erroPuroExterno && estado.erroPuroExterno.GL>0)){
                 alert(`O método "Réplica no ponto central" precisa de pelo menos 2 réplicas no centro do planejamento (encontrada${nCentro===1?'':'s'}: ${nCentro}). Ative "+ ponto central" (fatorial) ou aumente o nº de réplicas centrais, gere o planejamento novamente e recalcule.`);
                 return;
             }
@@ -1403,6 +1409,7 @@ function renderANOVA(resultado){
     } else {
         rows += `<tr><td>&nbsp;&nbsp;- Erro Puro</td><td>${r.SQ_ErroPuro.toFixed(5)}</td><td>${r.GL_ErroPuro}</td><td>${isFinite(r.MQ_ErroPuro)?r.MQ_ErroPuro.toFixed(5):'-'}</td></tr>`;
     }
+    if(r.erroPuroExterno) rows += `<tr><td colspan="4" class="small text-muted">O erro puro inclui ${r.erroPuroExterno.n} réplicas do ponto central do fatorial de origem (SQ = ${r.erroPuroExterno.SQ.toFixed(5)}; ${r.erroPuroExterno.GL} GL), supondo a mesma variância. Por isso Falta de Ajuste + Erro Puro não somam o Resíduo.</td></tr>`;
     rows += `<tr><th>Total</th><th>${r.SQ_Total.toFixed(5)}</th><th>${r.GL_Total}</th><th>-</th></tr>`;
     document.getElementById('anova-content').innerHTML = `<table class="table table-bordered table-sm"><thead class="table-light"><tr><th>Fonte</th><th>SQ</th><th>GL</th><th>MQ</th></tr></thead><tbody>${rows}</tbody></table><div id="conclusao-container" class="mt-2"></div>`;
 
@@ -2700,6 +2707,7 @@ async function salvarDadosJSON(){
         matrizY: lerGrid('gy', nRows, colunasY(metodoErro).length),
         limitesReais: limitesReaisAtuais
     };
+    if(estado.erroPuroExterno) dados.erroPuroExterno = estado.erroPuroExterno;
     const conteudo = JSON.stringify(dados, null, 2);
     const nomeSugerido = `projeto_${new Date().toISOString().slice(0,10)}.json`;
 
@@ -2795,21 +2803,23 @@ function dhSugestaoFixo(c, usados, sigDe){
     const prin = sigDe([c]);
     const inters = usados.map(u=>({u, r: sigDe([c,u])})).filter(o=>o.r && o.r.sig);
     if(!(prin && prin.sig) && !inters.length){
-        return {valor:'media', motivo:`${escapeHtml(nomes[c])} e suas interações com as escolhidas não significativos${prin?fp(prin.p):''} → nível 0 (média); as réplicas do centro do fatorial são reaproveitadas`};
+        return {valor:'media', alerta:false, motivo:`${escapeHtml(nomes[c])} e suas interações com as escolhidas não significativos${prin?fp(prin.p):''} → nível 0 (média): menor número de experimentos, com as réplicas do centro do fatorial reaproveitadas`};
     }
     const ef = prin ? prin.ef : 0;
     const valor = ef < 0 ? '-1' : '1';
     let porque = prin && prin.sig ? `${escapeHtml(nomes[c])} significativo${fp(prin.p)}` : `${inters.length>1?'interações':'interação'} ${inters.map(o=>escapeHtml(nomes[c])+'×'+escapeHtml(nomes[o.u])+fp(o.r.p)).join(', ')} ${inters.length>1?'significativas':'significativa'}`;
     if(prin && prin.sig && inters.length) porque += ` e interação com ${inters.map(o=>escapeHtml(nomes[o.u])).join(', ')}`;
-    return {valor, motivo:`${porque} → nível ${valor==='1'?'+1':'−1'} (efeito principal ${ef>=0?'+':''}${fmtBR(ef,4)}: ${valor==='1'?'+1':'−1'} dá resposta maior); faça novas réplicas do centro nesse nível`};
+    return {valor:'media', alerta:true, nivelSig:valor, motivo:`${porque}: considere fixar em ${valor==='1'?'+1':'−1'} (efeito principal ${ef>=0?'+':''}${fmtBR(ef,4)}: ${valor==='1'?'+1':'−1'} dá resposta maior), com 1 leitura nova do centro nesse nível (o erro puro vem das réplicas do fatorial). Padrão: nível 0 (média), com menos experimentos`};
 }
 // Ajusta as opções do ponto central conforme os níveis fixos: com alguma variável fixa em ±1 as réplicas
-// do centro do fatorial (feitas no nível 0) não servem, e entram 3 novas leituras do centro.
+// do centro do fatorial (feitas no nível 0) não entram como ensaios; entra 1 leitura nova do centro
+// (o ponto central da Doehlert) e o erro puro vem das réplicas do fatorial (mesma variância).
 function dhAjustarCentro(regerar){
     const usar = document.getElementById('dh-usar-centro-fat'), novo = document.getElementById('dh-novo-centro'), qtd = document.getElementById('dh-qtd-centro');
     if(!usar || !novo) return;
     const algumPM = [...document.querySelectorAll('[id^=dh-fixo-]')].some(s=>s.value!=='media');
-    usar.checked = !algumPM; novo.checked = algumPM; if(qtd) qtd.value = algumPM ? '3' : '1';
+    usar.checked = !algumPM; novo.checked = algumPM; if(qtd) qtd.value = '1';
+    const ext = document.getElementById('dh-erro-fat'); if(ext) ext.checked = true;
     if(regerar && document.getElementById('dh-tabela')) gerarMatrizDoehlertReaproveitada();
 }
 function renderAbaDoehlert(mudouSelecao){
@@ -2862,7 +2872,7 @@ function renderAbaDoehlert(mudouSelecao){
             html += `<tr><td><strong>X${c+1} – ${escapeHtml(nomes[c])}</strong></td><td><select id="dh-fixo-${c}" class="form-select form-select-sm" onchange="dhAjustarCentro(true)">
                 <option value="-1"${v==='-1'?' selected':''}>−1 (mínimo${isFinite(rMin)?' = '+fmtNumBR(rMin):''})</option>
                 <option value="1"${v==='1'?' selected':''}>+1 (máximo${isFinite(rMax)?' = '+fmtNumBR(rMax):''})</option>
-                <option value="media"${v==='media'?' selected':''}>0 (média dos dois níveis)</option></select><div class="small text-primary mt-1">💡 Sugerido: ${sug.motivo}.</div></td><td>${efs||'-'}</td></tr>`;
+                <option value="media"${v==='media'?' selected':''}>0 (média dos dois níveis)</option></select>${sug.alerta ? `<div class="small text-danger mt-1">⚠ ${sug.motivo}.</div>` : `<div class="small text-primary mt-1">💡 ${sug.motivo}.</div>`}</td><td>${efs||'-'}</td></tr>`;
         });
         html += `</tbody></table></div><button type="button" class="btn btn-sm btn-outline-primary mb-1" onclick="dhMelhoresNiveis()">Escolher os níveis fixos que reaproveitam mais ensaios</button><div class="small text-muted mb-2">Em fatorial fracionário, nem todo nível fixo tem o cubo completo nos dados: este botão testa as combinações de −1/+1 e escolhe a que reaproveita mais vértices. Se ainda faltar vértice, a opção "média" usa os ensaios de qualquer nível (num fracionário de resolução IV ela completa o cubo de quaisquer 3 variáveis). Se a variável não é significativa, tanto faz o nível; se há interação significativa com as variáveis escolhidas, use o sinal do efeito para escolher o nível que favorece a resposta. A opção "média" usa todos os ensaios, mas mistura os dois níveis (só faz sentido se a variável e suas interações não forem significativas).</div>`;
     }
@@ -2870,7 +2880,8 @@ function renderAbaDoehlert(mudouSelecao){
     if(temCentroFat && nv<=3){
         const regen = `if(document.getElementById('dh-tabela')) gerarMatrizDoehlertReaproveitada()`;
         html += `<div class="form-check small mb-1"><input class="form-check-input" type="checkbox" id="dh-usar-centro-fat" checked onchange="${regen}"><label class="form-check-label" for="dh-usar-centro-fat">Reaproveitar as réplicas do ponto central do fatorial (só valem se as variáveis fixas estiverem no nível 0).</label></div>`;
-        html += `<div class="form-check small mb-2 d-flex align-items-center gap-1"><input class="form-check-input me-1" type="checkbox" id="dh-novo-centro" onchange="${regen}"><label class="form-check-label" for="dh-novo-centro">Acrescentar</label><input type="number" id="dh-qtd-centro" class="form-control form-control-sm" style="width:4.5em" min="1" max="6" value="1" onchange="${regen}"><label class="form-check-label" for="dh-novo-centro">nova(s) leitura(s) do ponto central, no nível escolhido (para o erro puro ou para verificar efeito de bloco).</label></div>`;
+        if(estado.metodoErro==='centro') html += `<div class="form-check small mb-1"><input class="form-check-input" type="checkbox" id="dh-erro-fat" checked onchange="${regen}"><label class="form-check-label" for="dh-erro-fat">Usar o erro puro das réplicas do centro do fatorial (a variância é a mesma), quando elas não entram como ensaios.</label></div>`;
+        html += `<div class="form-check small mb-2 d-flex align-items-center gap-1"><input class="form-check-input me-1" type="checkbox" id="dh-novo-centro" onchange="${regen}"><label class="form-check-label" for="dh-novo-centro">Acrescentar</label><input type="number" id="dh-qtd-centro" class="form-control form-control-sm" style="width:4.5em" min="1" max="6" value="1" onchange="${regen}"><label class="form-check-label" for="dh-novo-centro">nova(s) leitura(s) do ponto central, no nível escolhido (com as variáveis fixas em ±1, 1 leitura é obrigatória: é o centro da Doehlert).</label></div>`;
     }
     document.getElementById('dh-fixas').innerHTML = html;
     if(temCentroFat && nv<=3) dhAjustarCentro(false);
@@ -2930,8 +2941,17 @@ function gerarMatrizDoehlertReaproveitada(){
     const difere = (l,c)=> l.fx[c]!=='media' && !(fixo[c]==='media' && Math.abs(Math.abs(l.fx[c])-1)<1e-6) && Math.abs(l.fx[c]-nivelFixo(c))>1e-6;
     const chkCentro = document.getElementById('dh-novo-centro');
     const qtdCentro = Math.max(1, Math.min(6, parseInt((document.getElementById('dh-qtd-centro')||{}).value)||1));
-    const nNovosCentro = idxC.length ? ((chkCentro && chkCentro.checked) ? qtdCentro : 0) : ((chkCentro && chkCentro.checked) ? Math.max(qtdCentro,2) : 3);
-    for(let j=0;j<nNovosCentro;j++){ const fx={}; outras.forEach(c=> fx[c]=nivelFixo(c)); linhas.push({d: zero.slice(), y:null, fx, origem:'novo', obs: idxC.length ? 'nova leitura do centro: verificar efeito de bloco' : 'réplica do centro no nível escolhido (erro puro)'}); }
+    const idxCFat = X.map((r,i)=>i).filter(i=>ehCentro(X[i]));
+    const chkErroFat = document.getElementById('dh-erro-fat');
+    // erro puro externo: réplicas do centro do fatorial que não entram como ensaios
+    let erroExt = null;
+    if(!idxC.length && chkUsarFat && chkErroFat && chkErroFat.checked && !dup && idxCFat.length>=2){
+        const obs = idxCFat.map(i=>Y[i][0]).filter(v=>isFinite(v));
+        if(obs.length>=2){ const m = obs.reduce((a,b)=>a+b,0)/obs.length; erroExt = {SQ: obs.reduce((s,v)=>s+(v-m)*(v-m),0), GL: obs.length-1, n: obs.length, origem:'réplicas do centro do fatorial (ensaios '+idxCFat.map(i=>i+1).join(', ')+')'}; }
+    }
+    const nNovosCentro = idxC.length ? ((chkCentro && chkCentro.checked) ? qtdCentro : 0)
+        : (chkUsarFat ? ((chkCentro && chkCentro.checked) ? qtdCentro : 1) : 3);
+    for(let j=0;j<nNovosCentro;j++){ const fx={}; outras.forEach(c=> fx[c]=nivelFixo(c)); linhas.push({d: zero.slice(), y:null, fx, origem:'novo', obs: idxC.length ? 'nova leitura do centro: verificar efeito de bloco' : (nNovosCentro===1 ? 'ponto central da Doehlert, no nível escolhido' : 'réplica do centro no nível escolhido (erro puro)')}); }
     const nDifere = linhas.filter(l=> outras.some(c=>difere(l,c))).length;
 
     // valores reais
@@ -2966,17 +2986,22 @@ function gerarMatrizDoehlertReaproveitada(){
     let html = `<h6 class="fw-bold text-primary">Matriz Doehlert (${esc.map((c,j)=>`X${j+1} = ${escapeHtml(nomes[c])}`).join('; ')})</h6>`;
     if(fixasTxt) html += `<div class="small mb-1"><strong>Variáveis fixas (nível escolhido):</strong> ${fixasTxt}</div>`;
     const temRealFixo = c => isFinite(nivelReal(c,-1,lim)) && isFinite(nivelReal(c,1,lim));
-    const fmtCodFixo = v => v==='media' ? '±1 (média)' : fmtNumBR(v);
-    const fmtRealFixo = (c,v) => v==='media' ? `${fmtNumBR(nivelReal(c,-1,lim))} / ${fmtNumBR(nivelReal(c,1,lim))} (média)` : fmtNumBR(nivelReal(c,v,lim));
+    const fmtCod = v => fmtNumBR(v).replace(/^-/, '−');
+    const celFixoTxt = (c,v) => v==='media'
+        ? (temRealFixo(c) ? `${fmtNumBR(nivelReal(c,-1,lim))} / ${fmtNumBR(nivelReal(c,1,lim))} (±1, média)` : '±1 (média)')
+        : (temRealFixo(c) ? `${fmtNumBR(nivelReal(c,v,lim))} (${fmtCod(v)})` : fmtCod(v));
+    const celEscTxt = (j,d) => reais[j] ? `${fmtNumBR(reais[j].f(d))} (${fmtCod(d)})` : fmtCod(d);
     const celFixo = (l,c,txt) => difere(l,c) ? `<td class="text-danger fw-bold bg-danger-subtle" title="Diferente do nível escolhido para ${escapeHtml(nomes[c])}">${txt} ⚠</td>` : `<td class="table-secondary">${txt}</td>`;
-    html += `<div class="table-responsive"><table class="table table-sm table-bordered small" id="dh-tabela"><thead class="table-light"><tr><th>Ensaio</th>${esc.map((c,j)=>`<th>X${j+1} cod.<br><span class="fw-normal">${escapeHtml(nomes[c])}</span></th>`).join('')}${outras.map(c=>`<th class="table-secondary">${escapeHtml(nomes[c])} cod.<br><span class="fw-normal">(fixa)</span></th>`).join('')}${esc.map((c,j)=> reais[j]?`<th>${escapeHtml(nomes[c])} (real)</th>`:'').join('')}${outras.map(c=> temRealFixo(c)?`<th class="table-secondary">${escapeHtml(nomes[c])} (real)<br><span class="fw-normal">(fixa)</span></th>`:'').join('')}${dup?'<th>Y1</th><th>Y2</th>':'<th>Y</th>'}<th>Origem</th></tr></thead><tbody>`;
+    html += `<div class="table-responsive"><table class="table table-sm table-bordered small" id="dh-tabela"><thead class="table-light"><tr><th>Ensaio</th>${esc.map((c,j)=>`<th>X${j+1} – ${escapeHtml(nomes[c])}<br><span class="fw-normal">${reais[j]?'real (codificado)':'codificado'}</span></th>`).join('')}${outras.map(c=>`<th class="table-secondary">${escapeHtml(nomes[c])} – fixa<br><span class="fw-normal">${temRealFixo(c)?'real (codificado)':'codificado'}</span></th>`).join('')}${dup?'<th>Y1</th><th>Y2</th>':'<th>Y</th>'}<th>Origem</th></tr></thead><tbody>`;
     linhas.forEach((l,i)=>{
         const novo = l.origem==='novo';
-        html += `<tr class="${novo?'table-warning':''}"><td>${i+1}</td>${l.d.map(v=>`<td>${fmtNumBR(v)}</td>`).join('')}${outras.map(c=>celFixo(l,c,fmtCodFixo(l.fx[c]))).join('')}${esc.map((c,j)=> reais[j]?`<td>${fmtNumBR(reais[j].f(l.d[j]))}</td>`:'').join('')}${outras.map(c=> temRealFixo(c)?celFixo(l,c,fmtRealFixo(c,l.fx[c])):'').join('')}`;
+        html += `<tr class="${novo?'table-warning':''}"><td>${i+1}</td>${l.d.map((v,j)=>`<td class="text-nowrap">${celEscTxt(j,v)}</td>`).join('')}${outras.map(c=>celFixo(l,c,celFixoTxt(c,l.fx[c]))).join('')}`;
         for(let j=0;j<nYcols;j++) html += `<td>${l.y? fmtNumBR(l.y[j]) : '<em>a fazer</em>'}</td>`;
         html += `<td>${novo?'<strong>NOVO</strong>':'copiado do '+l.origem}${l.obs?' – '+l.obs:''}${outras.some(c=>difere(l,c))?' <span class="text-danger fw-bold">– '+outras.filter(c=>difere(l,c)).map(c=>escapeHtml(nomes[c])).join(', ')+' em nível diferente</span>':''}</td></tr>`;
     });
     html += `</tbody></table></div>`;
+    if(erroExt) html += `<div class="alert alert-info small py-2 mb-2">Erro puro: vem das ${erroExt.n} réplicas do centro do fatorial (SQ = ${fmtNumBR(erroExt.SQ)}; ${erroExt.GL} GL), somadas às réplicas novas do centro, se houver. Ao abrir como Doehlert, isso já entra na ANOVA e na significância dos coeficientes.</div>`;
+    else if(!dup && linhas.filter(l=>l.d.every(v=>v===0)).length<2) html += `<div class="alert alert-warning small py-2 mb-2">Sem erro puro: só há uma leitura no centro. Marque "Usar o erro puro das réplicas do centro do fatorial" ou acrescente mais leituras do centro.</div>`;
     if(nDifere) html += `<div class="alert alert-danger small py-2 mb-2">⚠ <strong>${nDifere} ensaio(s) copiado(s) com variável fixa em nível diferente</strong> (em vermelho): as réplicas do ponto central do fatorial foram feitas com ${outras.filter(c=>linhas.some(l=>difere(l,c))).map(c=>`${escapeHtml(nomes[c])} no nível ${fmtNumBR(linhas.find(l=>difere(l,c)).fx[c])}`).join(', ')}, e não no nível escolhido para os demais ensaios. Use-as só se essa(s) variável(is) não for(em) significativa(s); senão, desmarque "Reaproveitar as réplicas do ponto central do fatorial" e faça novas leituras do centro no nível escolhido.</div>`;
     html += `<div class="small mb-2">Em amarelo: <strong>${nNovos} ensaio(s) a fazer</strong>. Faça-os logo em seguida ao fatorial; se fizer uma nova leitura do centro e ela destoar das réplicas anteriores, houve efeito de bloco.</div>`;
     html += `<div class="alert alert-light border small">${avisos.join('<br>')}</div>`;
@@ -2993,6 +3018,7 @@ function gerarMatrizDoehlertReaproveitada(){
         matrizX: linhas.map(l=>l.d.slice()),
         matrizY: linhas.map(l=> l.y ? l.y.slice() : new Array(nYcols).fill(''))
     };
+    if(erroExt) ultimoProjetoDoehlert.erroPuroExterno = erroExt;
 }
 
 // Pergunta (Sim / Não / Cancelar) antes de trocar o fatorial pela matriz Doehlert.
@@ -3121,6 +3147,7 @@ function carregarDadosJSON(event){
             estado.matrizX = dados.matrizX;
             atualizarNiveisX();
             estado.metodoErro = dados.metodoErro || 'duplicata';
+            estado.erroPuroExterno = dados.erroPuroExterno || null;
             atualizarLabelMatrizY();
 
             estado.limitesCod = limitesCodPorColuna(dados.matrizX);
