@@ -535,7 +535,13 @@ function doehlertPoints(k){
 }
 function gerarDoehlert(k, nc){
     nc = nc || 3;
-    const pts = doehlertPoints(k);
+    // Reordena as colunas em ordem DECRESCENTE de nº de níveis (X1 = variável com mais níveis,
+    // ex.: 3 fatores -> 7, 5 e 3 níveis). Trocar colunas não altera o planejamento nem a análise,
+    // só qual variável fica com mais níveis.
+    const ptsOrig = doehlertPoints(k);
+    const nNiveis = c => new Set(ptsOrig.map(r=>(Math.abs(r[c])<1e-9?0:r[c]).toFixed(4))).size;
+    const ordemCols = Array.from({length:k},(_,c)=>c).sort((a,b)=> nNiveis(b)-nNiveis(a) || a-b);
+    const pts = ptsOrig.map(r=>ordemCols.map(c=>r[c]));
     const rows = pts.slice();
     for(let c=0;c<nc;c++) rows.push(new Array(k).fill(0));
     return { rows, nPontos: pts.length, nc, totalRows: rows.length, k };
