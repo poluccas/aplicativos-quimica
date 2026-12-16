@@ -315,7 +315,7 @@
                 </div>
             </div>
 
-            <div class="card p-3">
+            <div class="card p-3" id="card-superficies" style="display:none;">
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
                     <h5 class="card-title text-primary fw-bold mb-0">Superfícies de Resposta 3D</h5>
                     <div class="d-flex flex-wrap gap-2">
@@ -2350,6 +2350,10 @@ function obterEstiloSuperficie() {
 function gerarSuperficies3D(B, rotulos, k, X_reais, nomesX, nomeY, isFatorialModel, modo) {
     const wrapper = document.getElementById('surfaces-wrapper');
     wrapper.innerHTML = "";
+    // A seção inteira (paleta, intervalos, botões) só aparece quando há superfície para desenhar.
+    const cardSup = document.getElementById('card-superficies');
+    const semSuperficie = !X_reais || !X_reais.length || (isFatorialModel && k > 2);
+    if(cardSup) cardSup.style.display = semSuperficie ? 'none' : '';
     if(!X_reais || !X_reais.length) return;
     if (isFatorialModel && k > 2) { wrapper.innerHTML = `<div class="alert alert-secondary">Gráfico de superfície não se aplica a fatoriais com mais de 2 fatores (modelo sem termos quadráticos).</div>`; return; }
     let plotIndex = 0;
@@ -2711,17 +2715,18 @@ async function salvarDadosJSON(){
             const writable = await handle.createWritable();
             await writable.write(conteudo);
             await writable.close();
-            return;
+            return true;
         }catch(err){
-            if(err && err.name === 'AbortError') return; // usuário cancelou a caixa de diálogo
+            if(err && err.name === 'AbortError') return false; // usuário cancelou a caixa de diálogo
             console.warn('Caixa de diálogo "Salvar como" indisponível, usando modo compatível:', err);
         }
     }
     const nomeArquivo = prompt("Nome do arquivo:", nomeSugerido.replace(/\.json$/,''));
-    if (!nomeArquivo) return;
+    if (!nomeArquivo) return false;
     let fn = nomeArquivo.endsWith(".json") ? nomeArquivo : nomeArquivo + ".json";
     let dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(conteudo);
     let a = document.createElement('a'); a.setAttribute("href", dataStr); a.setAttribute("download", fn); document.body.appendChild(a); a.click(); a.remove();
+    return true;
 }
 
 // ============================================================================
@@ -2931,9 +2936,38 @@ function gerarMatrizDoehlertReaproveitada(){
     };
 }
 
-function abrirProjetoDoehlertReaproveitado(){
+// Pergunta (Sim / Não / Cancelar) antes de trocar o fatorial pela matriz Doehlert.
+function perguntarSalvarAntesDoehlert(){
+    return new Promise(resolve=>{
+        let el = document.getElementById('modal-salvar-doehlert');
+        if(!el){
+            el = document.createElement('div');
+            el.id = 'modal-salvar-doehlert'; el.className = 'modal fade'; el.tabIndex = -1;
+            el.innerHTML = `<div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title">Abrir como planejamento Doehlert</h5><button type="button" class="btn-close" data-escolha="cancelar" aria-label="Fechar"></button></div>
+                <div class="modal-body">Deseja salvar os dados do fatorial antes? A matriz Doehlert vai substituir o planejamento que está na tela.</div>
+                <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-escolha="cancelar">Cancelar</button>
+                <button type="button" class="btn btn-outline-primary" data-escolha="abrir">Não, abrir a Doehlert</button>
+                <button type="button" class="btn btn-primary" data-escolha="salvar">Sim, salvar antes</button></div></div></div>`;
+            document.body.appendChild(el);
+        }
+        let escolha = 'cancelar';
+        const modal = (window.bootstrap && bootstrap.Modal) ? bootstrap.Modal.getOrCreateInstance(el) : null;
+        el.querySelectorAll('[data-escolha]').forEach(b=>{ b.onclick = ()=>{ escolha = b.dataset.escolha; if(modal) modal.hide(); else fim(); }; });
+        function fim(){ el.removeEventListener('hidden.bs.modal', fim); resolve(escolha); }
+        if(modal){ el.addEventListener('hidden.bs.modal', fim); modal.show(); }
+        else { const r = confirm('Deseja salvar os dados do fatorial antes? (OK = salvar; Cancelar = abrir a Doehlert direto)'); resolve(r ? 'salvar' : 'abrir'); }
+    });
+}
+
+async function abrirProjetoDoehlertReaproveitado(){
     if(!ultimoProjetoDoehlert) return;
-    if(!confirm('Abrir a matriz Doehlert no lugar do planejamento atual? (salve o fatorial antes, se ainda não salvou)')) return;
+    const escolha = await perguntarSalvarAntesDoehlert();
+    if(escolha === 'cancelar') return;
+    if(escolha === 'salvar'){
+        const salvou = await salvarDadosJSON();
+        if(!salvou) return; // caixa de salvamento cancelada: continua no fatorial
+    }
     const arq = new File([JSON.stringify(ultimoProjetoDoehlert)], 'doehlert.json', {type:'application/json'});
     window.__naoCalcularAoCarregar = true;
     const nCopiados = ultimoProjetoDoehlert.matrizY.filter(r=>r.some(v=>v!=='' && v!==null)).length;
