@@ -2818,11 +2818,19 @@ function renderAbaDoehlert(mudouSelecao){
         });
         html += `</tbody></table></div><button type="button" class="btn btn-sm btn-outline-primary mb-1" onclick="dhMelhoresNiveis()">Escolher os níveis fixos que reaproveitam mais ensaios</button><div class="small text-muted mb-2">Em fatorial fracionário, nem todo nível fixo tem o cubo completo nos dados: este botão testa as combinações de −1/+1 e escolhe a que reaproveita mais vértices. Se ainda faltar vértice, a opção "média" usa os ensaios de qualquer nível (num fracionário de resolução IV ela completa o cubo de quaisquer 3 variáveis). Se a variável não é significativa, tanto faz o nível; se há interação significativa com as variáveis escolhidas, use o sinal do efeito para escolher o nível que favorece a resposta. A opção "média" usa todos os ensaios, mas mistura os dois níveis (só faz sentido se a variável e suas interações não forem significativas).</div>`;
     }
+    const temCentroFat = estado.matrizX.some(r=>r.every(v=>Math.abs(v)<1e-9));
+    if(temCentroFat && nv<=3){
+        const antChk = document.getElementById('dh-novo-centro');
+        const marcado = antChk ? antChk.checked : true;
+        html += `<div class="form-check small mb-2"><input class="form-check-input" type="checkbox" id="dh-novo-centro"${marcado?' checked':''}><label class="form-check-label" for="dh-novo-centro">Acrescentar uma nova leitura do ponto central (para verificar efeito de bloco). As réplicas do centro do fatorial já entram na Doehlert.</label></div>`;
+    }
     document.getElementById('dh-fixas').innerHTML = html;
 }
 
 function gerarMatrizDoehlertReaproveitada(){
-    const k = estado.k, nomes = estado.nomesX, X = estado.matrizX, Y = estado.matrizY;
+    const k = estado.k, nomes = estado.nomesX, X = estado.matrizX;
+    // Matriz Y lida da própria grade, no formato do método de erro atual.
+    const Y = lerGrid('gy', X.length, colunasY(estado.metodoErro).length);
     const dup = estado.metodoErro !== 'centro';
     const out = document.getElementById('dh-resultado');
     const nv = parseInt(document.getElementById('dh-nvar').value)||2;
@@ -2864,7 +2872,8 @@ function gerarMatrizDoehlertReaproveitada(){
     const idxC = nv<=3 ? X.map((r,i)=>i).filter(i=>ehCentro(X[i])) : [];
     const zero = new Array(nv).fill(0);
     idxC.forEach(i=> linhas.push({d: zero.slice(), y: Y[i].slice(0, nYcols), origem:'ensaio '+(i+1)+' (ponto central)', obs:''}));
-    const nNovosCentro = idxC.length ? 1 : 3;
+    const chkCentro = document.getElementById('dh-novo-centro');
+    const nNovosCentro = idxC.length ? ((chkCentro && !chkCentro.checked) ? 0 : 1) : 3;
     for(let j=0;j<nNovosCentro;j++) linhas.push({d: zero.slice(), y:null, origem:'novo', obs: idxC.length ? 'nova leitura do centro: verificar efeito de bloco' : 'réplica do centro (erro puro)'});
 
     // valores reais
@@ -2927,7 +2936,19 @@ function abrirProjetoDoehlertReaproveitado(){
     if(!confirm('Abrir a matriz Doehlert no lugar do planejamento atual? (salve o fatorial antes, se ainda não salvou)')) return;
     const arq = new File([JSON.stringify(ultimoProjetoDoehlert)], 'doehlert.json', {type:'application/json'});
     window.__naoCalcularAoCarregar = true;
+    const nCopiados = ultimoProjetoDoehlert.matrizY.filter(r=>r.some(v=>v!=='' && v!==null)).length;
     carregarDadosJSON({ target: { files: [arq], value: '' } });
+    setTimeout(()=>{
+        const preenchidas = [...document.querySelectorAll('#grid-y tbody tr')].filter(tr=>[...tr.querySelectorAll('input')].some(i=>i.value.trim()!=='')).length;
+        const msg = preenchidas>=nCopiados && nCopiados>0
+            ? `Planejamento Doehlert aberto: ${nCopiados} resposta(s) copiada(s) para a Matriz Y. Preencha os ensaios novos e clique em Calcular.`
+            : `Atenção: só ${preenchidas} de ${nCopiados} resposta(s) apareceram na Matriz Y.`;
+        const el = document.getElementById('label-matriz-x') || document.body;
+        let aviso = document.getElementById('dh-aviso-aberto');
+        if(!aviso){ aviso = document.createElement('div'); aviso.id='dh-aviso-aberto'; aviso.className='alert alert-success py-1 small'; el.parentNode.insertBefore(aviso, el); }
+        aviso.textContent = msg;
+        setTimeout(()=>{ if(aviso && aviso.parentNode) aviso.parentNode.removeChild(aviso); }, 15000);
+    }, 300);
 }
 
 // Conta quantos vértices do cubo existem nos dados para uma combinação de níveis fixos.
