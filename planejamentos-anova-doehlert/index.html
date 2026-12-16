@@ -172,7 +172,7 @@
                     <label for="pareto-modo">Efeitos exibidos como:</label>
                     <select id="pareto-modo" class="form-select form-select-sm" style="width:auto" onchange="redesenharEfeitosTodos()" title="Vale para as abas Efeitos, Pareto e Gráfico Normal (e para o relatório)">
                         <option value="bruto">Valor do efeito</option>
-                        <option value="padronizado">Efeito padronizado (t = efeito/erro padrão, estilo Statistica)</option>
+                        <option value="padronizado">Efeito padronizado</option>
                     </select>
                     <span id="pareto-pad-opcoes" style="display:none; gap:10px; align-items:center; flex-wrap:wrap;">
                         <label for="pareto-erro">Erro usado:</label>
@@ -182,7 +182,7 @@
                         </select>
                         <label for="pareto-ordem">Interações:</label>
                         <select id="pareto-ordem" class="form-select form-select-sm" style="width:auto" onchange="redesenharEfeitosTodos()">
-                            <option value="2">até 2ª ordem (padrão do Statistica)</option>
+                            <option value="2">até 2ª ordem</option>
                             <option value="99">todas as ordens</option>
                         </select>
                     </span>
@@ -843,6 +843,7 @@ document.addEventListener('paste', function(e){
 // 5. INTERFACE — controles de planejamento, geração e nomes das variáveis
 // ============================================================================
 function atualizarControles(){
+    if(typeof atualizarNiveisX === 'function') setTimeout(atualizarNiveisX, 0);
     const familia = document.getElementById('select-familia').value;
     let k = clamp(parseInt(document.getElementById('input-k').value)||2,2,8);
     document.getElementById('input-k').value = k;
@@ -887,9 +888,42 @@ function atualizarNomesXContainer(k){
                 <div class="col-1 text-center small text-muted px-0">a</div>
                 <div class="col-4"><input type="text" inputmode="decimal" id="real-max-x${i}" class="form-control form-control-sm" placeholder="máx." value="${escapeHtml(maxVal)}" onchange="onEditarLimitesReais()"></div>
             </div>
+            <div id="niveis-x${i}" class="small mt-1" style="display:none;"></div>
         </div>`;
     }
     container.innerHTML = html;
+    atualizarNiveisX();
+}
+
+// Doehlert e CCD: mostra, junto de cada variável, quantos níveis ela tem no planejamento gerado e
+// quais são (codificados e, se o mínimo/máximo real estiver preenchido, também em valor real).
+// No Doehlert o nº de níveis muda de uma variável para outra (ex.: 3 fatores → 5, 7 e 3 níveis),
+// então a ordem das variáveis importa: a de mais níveis deve ser a que mais interessa estudar.
+function atualizarNiveisX(){
+    const k = parseInt(document.getElementById('input-k').value);
+    const familiaSel = document.getElementById('select-familia').value;
+    const X = estado.matrizX;
+    const valido = (familiaSel==='ccd' || familiaSel==='doehlert') && estado.familia===familiaSel && X && X.length && X[0].length===k;
+    for(let i=1;i<=8;i++){
+        const el = document.getElementById(`niveis-x${i}`);
+        if(!el) continue;
+        if(!valido){ el.style.display='none'; el.innerHTML=''; continue; }
+        const c = i-1;
+        const mapa = new Map();
+        X.forEach(r=>{ const v = Math.abs(r[c])<1e-9 ? 0 : r[c]; const ch = v.toFixed(4); if(!mapa.has(ch)) mapa.set(ch, v); });
+        const niveis = [...mapa.values()].sort((a,b)=>a-b);
+        const fmt = v => (v>0?'+':'') + String(Number(v.toFixed(4))).replace('.', ',').replace('-', '−');
+        let txt = `<span class="badge bg-info text-dark">${niveis.length} níveis</span> <span class="text-muted">codificados: ${niveis.map(fmt).join(' ; ')}</span>`;
+        const elMin = document.getElementById(`real-min-x${i}`), elMax = document.getElementById(`real-max-x${i}`);
+        const mn = elMin ? parseFloat(String(elMin.value).replace(',', '.')) : NaN, mx = elMax ? parseFloat(String(elMax.value).replace(',', '.')) : NaN;
+        if(isFinite(mn) && isFinite(mx) && mx>mn){
+            const cMin = niveis[0], cMax = niveis[niveis.length-1];
+            const reais = niveis.map(v=> codParaReal(v, cMin, cMax, mn, mx));
+            txt += `<br><span class="text-muted">em valor real: ${reais.map(v=>String(Number(v.toPrecision(6))).replace('.', ',')).join(' ; ')}</span>`;
+        }
+        el.innerHTML = txt;
+        el.style.display = '';
+    }
 }
 function lerNomesX(k){ let arr=[]; for(let i=1;i<=k;i++){ const el=document.getElementById(`nome-x${i}`); arr.push(el && el.value ? el.value : `X${i}`); } return arr; }
 
@@ -985,6 +1019,7 @@ function onEditarLimitesReais(){
     const celulasX = celulasXParaExibicao(estado.matrizX, estado.modoReal, estado.limitesCod, limitesReaisAtuais);
     construirGrid(document.getElementById('grid-x'), estado.matrizX.length, k, estado.nomesX, 'gx', celulasX);
     atualizarLabelMatrizX();
+    atualizarNiveisX();
 }
 
 function gerarPlanejamento(){
@@ -1701,7 +1736,7 @@ function gerarGraficoParetoPadronizado(){
     });
     html += `</tbody></table><small class="text-muted">t crítico (p = 0,05; ${r.GL} GL) = ${fmtBR(r.tCrit,3)}. Em negrito: efeitos significativos (|t| &gt; t crítico). ` +
         (fonte==='residuo' ? 'O erro é o resíduo do modelo com os efeitos acima (inclui a falta de ajuste e a curvatura dos pontos centrais). ' : 'O erro é o erro puro, estimado pelas réplicas (duplicatas ou pontos centrais). ') +
-        `Rótulos como no Statistica: (1) = ${escapeHtml(nomesX[0])}, "1by3" = interação entre os fatores 1 e 3.` +
+        `Rótulos: (1) = ${escapeHtml(nomesX[0])}, "1by3" = interação entre os fatores 1 e 3.` +
         (r.omitidos>0 ? ` ${r.omitidos} efeito(s) ficaram de fora por estarem confundidos com outros.` : '') + `</small>`;
     tab.innerHTML = html;
 }
@@ -2696,6 +2731,7 @@ function carregarDadosJSON(event){
             }
 
             estado.matrizX = dados.matrizX;
+            atualizarNiveisX();
             estado.metodoErro = dados.metodoErro || 'duplicata';
             atualizarLabelMatrizY();
 
