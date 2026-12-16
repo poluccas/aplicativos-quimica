@@ -283,7 +283,7 @@
                             <br><strong>2 variáveis:</strong> o quadrado 2² vira 4 pontos do hexágono (faltam 2 + centro).
                             <strong>3 variáveis:</strong> o cubo 2³ cabe na Doehlert de 3 fatores girada (faltam 4 + centro).
                             <strong>4 ou 5 variáveis:</strong> o 2⁴ não cabe; reaproveita-se o cubo 2³ de X1, X2 e X3, com X4 (e X5) no nível do fatorial que vira o centro (faltam 12 ou 22 + centro).
-                            <br>Faça também uma leitura nova do ponto central para verificar se houve efeito de bloco.
+                            <br>Se o fatorial já tem réplicas no ponto central, elas entram na Doehlert e uma leitura nova do centro (para verificar efeito de bloco) é opcional.
                         </div>
                         <div class="row g-2 align-items-end mb-1">
                             <div class="col-sm-4"><label class="form-label small fw-bold mb-0" for="dh-nvar">Variáveis na Doehlert</label><select id="dh-nvar" class="form-select form-select-sm" onchange="renderAbaDoehlert(true)"><option value="2">2 variáveis</option><option value="3">3 variáveis</option><option value="4">4 variáveis</option><option value="5">5 variáveis</option></select></div>
@@ -2826,8 +2826,8 @@ function renderAbaDoehlert(mudouSelecao){
     const temCentroFat = estado.matrizX.some(r=>r.every(v=>Math.abs(v)<1e-9));
     if(temCentroFat && nv<=3){
         const antChk = document.getElementById('dh-novo-centro');
-        const marcado = antChk ? antChk.checked : true;
-        html += `<div class="form-check small mb-2"><input class="form-check-input" type="checkbox" id="dh-novo-centro"${marcado?' checked':''}><label class="form-check-label" for="dh-novo-centro">Acrescentar uma nova leitura do ponto central (para verificar efeito de bloco). As réplicas do centro do fatorial já entram na Doehlert.</label></div>`;
+        const marcado = antChk ? antChk.checked : false;
+        html += `<div class="form-check small mb-2"><input class="form-check-input" type="checkbox" id="dh-novo-centro"${marcado?' checked':''} onchange="if(document.getElementById('dh-tabela')) gerarMatrizDoehlertReaproveitada()"><label class="form-check-label" for="dh-novo-centro">Acrescentar uma nova leitura do ponto central (opcional, para verificar efeito de bloco). As réplicas do centro do fatorial já entram na Doehlert.</label></div>`;
     }
     document.getElementById('dh-fixas').innerHTML = html;
 }
@@ -2919,7 +2919,7 @@ function gerarMatrizDoehlertReaproveitada(){
         for(let j=0;j<nYcols;j++) html += `<td>${l.y? fmtNumBR(l.y[j]) : '<em>a fazer</em>'}</td>`;
         html += `<td>${novo?'<strong>NOVO</strong>':'copiado do '+l.origem}${l.obs?' – '+l.obs:''}</td></tr>`;
     });
-    html += `</tbody></table></div><div class="small mb-2">Em amarelo: <strong>${nNovos} ensaio(s) a fazer</strong>. Faça-os logo em seguida ao fatorial; se a nova leitura do centro destoar das réplicas anteriores, houve efeito de bloco.</div>`;
+    html += `</tbody></table></div><div class="small mb-2">Em amarelo: <strong>${nNovos} ensaio(s) a fazer</strong>. Faça-os logo em seguida ao fatorial; se fizer uma nova leitura do centro e ela destoar das réplicas anteriores, houve efeito de bloco.</div>`;
     html += `<div class="alert alert-light border small">${avisos.join('<br>')}</div>`;
     html += `<button type="button" class="btn btn-sm btn-outline-secondary me-2" onclick="copiarTabelaPorSeletor('#dh-tabela', event)">📋 Copiar tabela</button>`;
     html += `<button type="button" class="btn btn-sm btn-success" onclick="abrirProjetoDoehlertReaproveitado()">Abrir como planejamento Doehlert</button> <span class="small text-muted">(os resultados copiados já entram na Matriz Y; complete os novos e clique em Calcular)</span>`;
